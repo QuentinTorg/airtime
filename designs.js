@@ -7,7 +7,7 @@ function validData(t){
   if(!Array.isArray(p))return false
   const side=p[5]?1:0
   count+=p[4]?144:p[0]?48:Math.abs(p[1])===3||Math.abs(previous[side])===3?32:8
-  previous[side]=p[4]===2?previous[side]:p[1]
+  previous[side]=followsSlope(p[4])?previous[side]:p[1]
  }
  if(count>16000)return false
  return Array.isArray(t)&&t.length<=2000&&t.every(p=>Array.isArray(p)&&p.length>=4&&p.length<=(p[4]>=14?7:6)&&(p[4]!==14||p[0]>=1&&p[0]<=20&&!p[5]&&Number.isInteger(p[6])&&p[6]>=40&&p[6]<=1500)&&p.slice(0,3).every((v,i)=>Number.isInteger(v)&&Math.abs(v)<=(p[4]===14&&i===0?20:[4,3,1][i]))&&units.includes(p[3])&&(p[4]==null||Number.isInteger(p[4])&&p[4]>=0&&p[4]<elements.length)&&(p[5]==null||[0,1].includes(p[5])))
@@ -24,7 +24,7 @@ function syncMenu(){
  $('#roomChoice').value=roomStyle
  $('#switchEnd').textContent=backwards?'Build forward':'Build backward'
  $('#switchEnd').disabled=match(tip)
- $('#coasterName').value=designName
+ library();$('#fileMsg').textContent='';$('#linkField').hidden=true;$('#copyLabel').textContent='Copy link'
  for(let b of document.querySelectorAll('[data-kit]')){let on=b.dataset.kit===kit();b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))}
  for(let b of document.querySelectorAll('[data-light]'))b.classList.toggle('active',b.dataset.light===light)
  $('#snapCheck').checked=snapViews;$('#trainCount').value=cars
@@ -35,27 +35,81 @@ function selectKit(name){
 }
 function lighting(value){light=value;try{localStorage.airtimeLight=value}catch{}syncMenu();draw()}
 function escapeName(str){return String(str).replace(/[&<>"']/g,s=>'&#'+s.charCodeAt(0)+';')}
-function titleValue(){return $('#coasterName').value.trim().slice(0,50)||'Untitled'}
+let nameAction,copyTimer
+const currentBook=()=>books.find(item=>item.id===activeId)
+const bookId=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)
+function snapshot(name,id=bookId()){return {id,name,t:track,toy,kit:kit(),cars}}
+function isSaved(){
+ const item=currentBook()
+ return !!item&&item.name===designName&&item.kit===kit()&&item.cars===cars&&JSON.stringify(item.t)===JSON.stringify(track)
+}
 function library(){
- $('#fileList').innerHTML=books.map((item,i)=>'<div class=row><button onclick="openDesign('+i+')">'+escapeName(item.name)+'<small>'+(item.toy?'Toy':types[item.kit]?.name||'Steel')+' · '+item.t.length+'</small></button><button title="Duplicate" onclick="duplicate('+i+')">⧉</button></div>').join('')
+ $('#fileCount').textContent='· '+books.length
+ $('#fileList').innerHTML=books.map((item,i)=>'<div class=row><button onclick="openDesign('+i+')">'+escapeName(item.name)+'<small>'+(item.toy?'Toy':types[item.kit]?.name||'Steel')+' · '+item.t.length+' pieces</small></button></div>').join('')||'<small>No saved coasters yet</small>'
+ const saved=isSaved()
+ $('#saveDesign').disabled=saved
+ $('#saveInfo').textContent=!storageOK?'Storage unavailable':saved?'Saved on this device':shared?'Shared coaster':'Draft autosaved'
 }
-function shelfSave(){
- try{localStorage.setItem(libraryKey,JSON.stringify(books));library();return true}
- catch{$('#fileMsg').textContent='Storage unavailable · Export instead';return false}
+function writeBooks(next){
+ try{localStorage.setItem(libraryKey,JSON.stringify(next))}
+ catch{return false}
+ books=next
+ return true
 }
-function showFiles(){
- menu.close();$('#coasterName').value=designName;$('#fileMsg').textContent='';$('#linkField').hidden=true;library();$('#files').showModal()
+function uniqueName(base,copy=false){
+ if(!copy&&!books.some(b=>b.name===base))return base
+ for(let n=1;;n++){
+  const suffix=' copy'+(n===1?'':' '+n)
+  const name=base.slice(0,50-suffix.length).trimEnd()+suffix
+  if(!books.some(b=>b.name===name))return name
+ }
 }
-function pinDesign(){
- designName=titleValue()
- books.unshift({name:designName,t:track,toy,kit:kit(),cars});if(shelfSave()){$('#fileMsg').textContent='Saved on this device';saveTrack()}
+function askName(action){
+ nameAction=action
+ const rename=action==='rename',input=$('#coasterName')
+ $('#nameTitle').textContent=rename?'Rename coaster':action==='copy'?'Save as':'Save coaster'
+ $('#nameSubmit').textContent=rename?'Rename':'Save'
+ $('#nameError').textContent=''
+ input.value=rename?designName:uniqueName(designName,action==='copy')
+ $('#nameDialog').showModal()
+ input.focus();input.select?.()
 }
-function duplicate(i){books.unshift({...books[i],name:books[i].name.slice(0,44)+' copy'});shelfSave()}
-function openDesign(i){try{loadDesign(books[i]);$('#files').close()}catch{$('#fileMsg').textContent='Cannot open this layout'}}
-function loadDesign(item){
+function savedAs(name,id){
+ designName=name;activeId=id
+ saveTrack();syncMenu()
+}
+function saveCurrent(){
+ if(!currentBook())return askName('save')
+ if(!writeBooks([snapshot(designName,activeId),...books.filter(item=>item.id!==activeId)])){
+  $('#fileMsg').textContent='Storage full · Download a file instead'
+  return
+ }
+ savedAs(designName,activeId)
+}
+function submitName(){
+ const name=$('#coasterName').value.trim(),rename=nameAction==='rename'
+ const error=$('#nameError')
+ if(!name){error.textContent='Enter a name';return}
+ if(books.some(item=>item.name===name&&(!rename||item.id!==activeId))){
+  error.textContent='Name already in use';return
+ }
+ const id=rename?activeId:bookId()
+ if(!rename||currentBook()){
+  const next=rename?books.map(b=>b.id===id?{...b,name}:b):[snapshot(name,id),...books]
+  if(!writeBooks(next)){error.textContent='Storage full · Download a file instead';return}
+ }
+ $('#nameDialog').close()
+ savedAs(name,id)
+}
+function openDesign(i){
+ const item=books[i]
+ if(!route(item.t,false,true)){$('#fileMsg').textContent='Cannot open this layout';return}
+ requestOpen('saved',item)
+}
+function loadDesign(item,id=null){
  if(!item||!validData(item.t)||!route(item.t,false,true))throw Error('Invalid design')
  stash();backwards=false;useType(item.toy?'toy':item.kit);cars=trainLength(item.cars);designName=String(item.name||'Untitled').slice(0,50)
- bank=grade=turn=0;drive='';commit(item.t);fit()
+ activeId=id;bank=grade=turn=0;drive='';past=[];future=[];track=item.t;refresh();saveTrack();fit()
 }
 // A 16-bit instruction plus a repeat count. Links are self-contained.
 function pack(){
@@ -70,7 +124,7 @@ function pack(){
  }
  // v1 and v2 already carry the kit. Add a room suffix only for indoor designs.
  const prefix=toy?'3.1'+cars+(roomStyle==='living'?'l':'b'):outdoor==='steel'?'2.0'+cars:'4.'+outdoor[0]+cars
- return prefix+'.'+btoa(String.fromCharCode(...data)).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')+'.'+encodeURIComponent(titleValue())
+ return prefix+'.'+btoa(String.fromCharCode(...data)).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')+'.'+encodeURIComponent(designName)
 }
 function unpack(code){
  let [version,kind,encoded,...title]=code.split('.')
@@ -97,29 +151,39 @@ function unpack(code){
 }
 async function shareDesign(){
  let url=location.origin+location.pathname+'#ride='+pack(),field=$('#linkField')
- field.value=url;field.hidden=false;field.select()
- try{await navigator.clipboard.writeText(url);$('#fileMsg').textContent='Link copied · '+(toy?'Toy · '+(roomStyle==='living'?'Living room':'Bedroom'):profile().name)}catch{$('#fileMsg').textContent='Copy the selected link'}
+ field.hidden=true;clearTimeout(copyTimer)
+ try{
+  await navigator.clipboard.writeText(url)
+  $('#copyLabel').textContent='Copied ✓'
+  copyTimer=setTimeout(()=>$('#copyLabel').textContent='Copy link',1800)
+ }catch{field.value=url;field.hidden=false;field.focus();field.select?.()}
 }
 function exportDesign(){
  let a=document.createElement('a')
- a.href=URL.createObjectURL(new Blob([JSON.stringify({version:1,name:titleValue(),toy,kit:kit(),cars,t:track})],{type:'application/json'}))
- a.download=titleValue().replace(/[^a-zA-Z0-9_-]/g,'-')+'.airtime.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({version:1,name:designName,toy,kit:kit(),cars,t:track})],{type:'application/json'}))
+ a.download=designName.replace(/[^a-zA-Z0-9_-]/g,'-')+'.airtime.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
 async function importDesign(el){
  try{if(!el.files[0]||el.files[0].size>300000)throw Error()
  let item=JSON.parse(await el.files[0].text());if(item.version!==1)throw Error()
- loadDesign(item);$('#files').close()}catch{$('#fileMsg').textContent='Choose an Airtime design file'}finally{el.value=''}
+ if(!validData(item.t)||!route(item.t,false,true))throw Error()
+ requestOpen('import',item)}catch{$('#fileMsg').textContent='Choose an Airtime design file'}finally{el.value=''}
 }
 function initDesign(){
  try{
  roomStyle=localStorage.airtimeRoom==='living'?'living':'bedroom'
- let [name,indoor,style]=JSON.parse(localStorage.getItem('airtime.meta')||'["Pine Run",false]')
+ let [name,indoor,style,id]=JSON.parse(localStorage.getItem('airtime.meta')||'["Pine Run",false]')
  designName=name;useType(indoor?'toy':style);light=localStorage.airtimeLight||'auto';snapViews=localStorage.airtimeSnap!=='off'
  cars=trainLength(+localStorage.airtimeCars);books=JSON.parse(localStorage.getItem(libraryKey)||'[]').filter(i=>validData(i.t))
+ if(books.some(i=>!i.id)){
+  books=books.map(i=>i.id?i:{...i,id:bookId()})
+  writeBooks(books)
+ }
+ activeId=books.some(b=>b.id===id)?id:null
  }catch{}
  if(typeof location!=='undefined'&&location.hash.startsWith('#ride=')){
  try{let item=unpack(location.hash.slice(6));if(!validData(item.t)||!route(item.t,false,true))throw Error()
- stash();track=item.t;designName=item.name;useType(item.toy?'toy':item.kit);roomStyle=item.room||roomStyle;cars=item.cars;shared=true;if(toy&&designName==='Tower Run'){angle=-.53;pitch=.35}if(designName==='Switchfire')frameSwitchfire();say('Opened · '+designName)}
+ stash();activeId=null;track=item.t;designName=item.name;useType(item.toy?'toy':item.kit);roomStyle=item.room||roomStyle;cars=item.cars;shared=true;if(toy&&designName==='Tower Run'){angle=-.53;pitch=.35}if(designName==='Switchfire')frameSwitchfire();say('Opened · '+designName)}
  catch{say('Invalid link · Restored your draft')}
  }
 }
@@ -244,11 +308,13 @@ const examples={
 }
 let pendingExample=null
 function chooseExample(id){
- const item=examples[id]()
+ requestOpen(id,examples[id]())
+}
+function requestOpen(id,item){
  pendingExample={id,item}
- if(!track.length&&!plan&&!future.length){confirmExample(false);return}
- $('#replaceTitle').textContent=id==='blank'?'Start a new coaster?':'Edit '+item.name+'?'
- $('#replaceWarning').textContent='This replaces “'+designName+'” and its autosave. Save a copy to keep your changes.'
+ if(!plan&&(isSaved()||!track.length&&!future.length&&designName==='Untitled')){confirmExample(false);return}
+ $('#replaceTitle').textContent=id==='blank'?'Start a new coaster?':(['saved','import','recent'].includes(id)?'Open ':'Edit ')+item.name+'?'
+ $('#replaceWarning').textContent='This replaces the current draft of “'+designName+'”.'
  $('#replaceError').textContent=''
  $('#replaceDraft').showModal()
 }
@@ -256,11 +322,8 @@ function confirmExample(keep){
  if(!pendingExample)return
  const {id,item}=pendingExample
  if(keep){
-  const copy={name:designName,t:track,toy,kit:kit(),cars}
-  books.unshift(copy)
-  if(!shelfSave()){
-   books.shift()
-   $('#replaceError').textContent='Couldn’t save a copy. Cancel and export your draft first.'
+  if(!writeBooks([snapshot(uniqueName(designName)),...books])){
+   $('#replaceError').textContent='Couldn’t save a copy. Download a file instead.'
    return
   }
  }
@@ -272,6 +335,6 @@ function confirmExample(keep){
  else if(id==='tower'){angle=-.53;pitch=.35}
  else{angle=.49;pitch=.69}
  guide=false
- loadDesign(item)
+ loadDesign(item,id==='saved'?item.id:null)
  if(keep)say('Copy saved in My coasters')
 }

@@ -57,14 +57,19 @@ function pick(axis,v){
 }
 function levelStraight(){if(!problem(0,0,0)){turn=grade=bank=0;ui();layout();focusTip()}}
 function diff(p){let h=Math.round(4*(p[2]-points[0][2]));return h?Math.abs(h)+' m '+(h>0?'above':'below'):'Same height'}
+let buildGhost=null
 function ui(){
  $('nav').innerHTML=modes.map((n,i)=>'<button class="'+(mode==i?'active':'')+'" onclick="change('+i+')">'+n+'</button>').join('')
  tools.children[0].disabled=!past.length&&!track.length&&!plan;tools.children[1].disabled=!future.length
- let closed=match(tip),ok=valid(turn,grade),end=nextPiece(tip,turn,grade).at(-1),done=ok&&match(end)
+ let closed=match(tip),ok=!closed&&valid(turn,grade)
+ buildGhost=plan?plan.path:mode!==2&&ok?pieceArc(tip,buildSpec()):null
+ let end=buildGhost?.at(-1),done=end&&match(end)
  let row=axis=>'<div class=row role=group aria-label="'+(axis?'Slope':'Direction')+'">'+(axis?[-3,-2,-1,0,1,2,3]:[-2,-4,-3,0,3,4,2]).map(v=>{
- let on=(axis?grade:Math.abs(turn)===1?turn*4:turn)==v,can=canPick(axis,v)
+ const rolling=axis&&followsSlope(plan?.element)
+ let on=(axis?rolling?plan.slope:grade:Math.abs(turn)===1?turn*4:turn)==v,can=rolling||canPick(axis,v)
+ let action=rolling?'previewElement(plan.element,plan.sign,'+v+')':'pick('+axis+','+v+')'
  if(mode==1&&!can&&!on&&v!==0)return ''
- return '<button class="piece '+(on?'active':'')+'" aria-pressed="'+on+'" '+(!can?'aria-disabled="true"':'')+' onclick="pick('+axis+','+v+')">'+icon(axis,v)+pieceName(axis,v)+'</button>'
+ return '<button class="piece '+(on?'active':'')+'" aria-pressed="'+on+'" '+(!can?'aria-disabled="true"':'')+' onclick="'+action+'">'+icon(axis,v)+pieceName(axis,v)+'</button>'
  }).join('')+'</div>'
  let info=(backwards?'<button id=backStop onclick="flipEnd()">← Backward · Switch end</button>':'')+'<button id=height aria-expanded="'+guide+'" onclick="guide=!guide;ui();layout();focusTip()"><span><small>'+(backwards?'End':points[0][8]!=null?'Target':'Start')+'</small>'+Math.round(points[0][2]*4)+' m</span><span><small>Track end</small>'+Math.round(tip[2]*4)+' m</span><span><small>'+(closed?'Complete':mode==2?'Now':'After build')+'</small><b>'+(closed?'Joined':mode==2?diff(tip):ok?diff(end):'Blocked')+'</b></span>'+(guide?'−':'+')+'</button>'
  let dx=points[0][0]-tip[0],dy=points[0][1]-tip[1],a=tip[3]
@@ -77,7 +82,7 @@ function ui(){
  let place='<button id=build '+(!ok?'disabled':'')+' onpointerdown="repeat(event)" onclick="if(!held||!event.detail)add();held=false">'+(done?'Join station':'＋ Build')+'</button>'
  let assist='<button id=special onclick="catalog()"><svg aria-hidden="true" viewBox="0 0 24 22"><path d="M1 18h11C24 18 22 3 12 3S0 18 12 18h11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>Special</button><button id=last onclick="finish()">Finish</button>'
  let invalid=ok?'':'<div id=desc>'+problem(turn,grade)+(!problem(0,0,0)?' <button onclick="levelStraight()">Level out</button>':' Try Undo.')+'</div>'
- if(plan?.element)panel.innerHTML='<div class=split><b>'+elements[plan.element]+'</b><small>'+(plan.note||(plan.pieces.length>1?'Includes transition':'Preview'))+'</small></div>'+(plan.element===14?'<div class="row jumpSize"><button aria-label="Shorten gap" onclick="previewStunt(14,plan.sign-1)" '+(plan.sign===1?'disabled':'')+'>−</button><b>'+plan.sign+' blank'+(plan.sign===1?'':'s')+'</b><button aria-label="Extend gap" onclick="previewStunt(14,plan.sign+1)" '+(plan.sign===20?'disabled':'')+'>＋</button></div>':'')+'<div class=row><button onclick="cancelPlan()">Cancel</button>'+([1,2,3,4,5,9,11,12,13].includes(plan.element)?'<button onclick="previewElement(plan.element,-plan.sign)">Mirror</button>':'')+'<button id=build onclick="acceptPlan()">Build</button></div>'
+ if(plan?.element)panel.innerHTML='<div class=split><b>'+elements[plan.element]+'</b><small>'+(plan.note||(plan.pieces.length>1?'Includes transition':'Preview'))+'</small></div>'+twistOptions(plan.element,plan.sign)+(followsSlope(plan.element)?row(1):'')+(plan.element===14?'<div class="row jumpSize"><button aria-label="Shorten gap" onclick="previewStunt(14,plan.sign-1)" '+(plan.sign===1?'disabled':'')+'>−</button><b>'+plan.sign+' blank'+(plan.sign===1?'':'s')+'</b><button aria-label="Extend gap" onclick="previewStunt(14,plan.sign+1)" '+(plan.sign===20?'disabled':'')+'>＋</button></div>':'')+'<div class=row><button onclick="cancelPlan()">Cancel</button>'+([1,2,3,4,5,7,8,9,11,12,13].includes(plan.element)?'<button onclick="previewElement(plan.element,-plan.sign)">Mirror</button>':'')+'<button id=build onclick="acceptPlan()">Build</button></div>'
  else if(plan)panel.innerHTML=(plan.fast?'<div class=warn>Fast return · Brake before the turn</div>':'')+'<div class=split><b>Return to station</b><small>'+plan.pieces.length+' pieces</small></div><div class=row><button onclick="cancelPlan()">Cancel</button><button id=build onclick="acceptPlan()">Join station</button></div>'
  else if(closed)panel.innerHTML=info+actions+'<button onclick="reopen()">Reopen</button></div>'
  else panel.innerHTML=info+(mode===2?'':row(0)+row(1))+opts+invalid+actions+assist+(mode===2?'<button onclick="focusTip()">Focus</button>':place)+'</div>'
@@ -118,7 +123,7 @@ function layout(){
 function proj([x,y,z]){return [x*Math.cos(angle)-y*Math.sin(angle),Math.sin(pitch)*(x*Math.sin(angle)+y*Math.cos(angle))-Math.cos(pitch)*z]}
 function projectPoint(p){let [x,y]=proj(p);return [X+x*S,Y+y*S]}
 function bounds(){
- let path=ride?points.concat(ride.bounds||[]):plan?points.concat(plan.path):mode!==2&&valid(turn,grade)?points.concat(nextPiece(tip,turn,grade)):points
+ let path=ride?points.concat(ride.bounds||[]):buildGhost?points.concat(buildGhost):points
  let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity
  for(let p of path){let [x,y]=proj(p);l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y)}
  let pad=mode==2&&!ride&&!plan?92:20,top=pad===92?pad+58:ride&&W<=960&&H>540?119:96
@@ -149,8 +154,8 @@ function orbit(quarter){
  S=s+(n-s)*k;X=x+(xx-x)*k;Y=y+(yy-y)*k
  }else{
  let [px,py]=proj(pivot);X=cx-px*S;Y=cy-py*S
- if(following&&mode!==2&&valid(turn,grade)){
- let [ex,ey]=projectPoint(nextPiece(tip,turn,grade).at(-1))
+ if(following&&buildGhost){
+ let [ex,ey]=projectPoint(buildGhost.at(-1))
  X+=Math.max(20-ex,Math.min(0,A-20-ex))
  Y+=Math.max(80-ey,Math.min(0,B-20-ey))
  }
@@ -163,7 +168,7 @@ function orbit(quarter){
 function focusTip(){
  stopCamera();following=true;fitted=false
  let [x,y]=projectPoint(tip),m=mode==2?94:44
- let [u,v]=mode!=2&&valid(turn,grade)?projectPoint(nextPiece(tip,turn,grade).at(-1)):[x,y]
+ let [u,v]=buildGhost?projectPoint(buildGhost.at(-1)):[x,y]
  if(Math.abs(u-x)>A-2*m||Math.abs(v-y)>B-2*m-58){
  let f=Math.min(1,(A-2*m)/Math.max(1,Math.abs(u-x)),(B-2*m-58)/Math.max(1,Math.abs(v-y)))
  if(f>0&&f<1&&mode!=2){S*=f*.97;return focusTip()}
@@ -198,8 +203,8 @@ function draw(){
   }
   return
  }
- let preview=mode!=2&&valid(turn,grade),end=plan?plan.path:preview?nextPiece(tip,turn,grade):[tip]
- scene(false,10,plan||preview?end:null)
+ const end=buildGhost||[tip]
+ scene(false,10,selected<0?buildGhost:null)
  const marker=p=>projectPoint(kit()==='hanging'?offset(p,0,.64):p)
  let [sx,sy]=marker(points[0]),[tx,ty]=marker(tip)
  if(guide&&!match(tip)){
@@ -218,6 +223,7 @@ function draw(){
  let below=ey<ty&&Math.abs(tx-ex)<52&&ty+38<B
  tag(tx,ty+(below?49:0),Math.round(tip[2]*4)+' m','#08685e')
  }
+ if(match(tip)||selected>=0)return
  let [x,y]=marker(end.at(-1));dot(x,y,8,'white');dot(x,y,5,'#007f84')
  direct.style.left=x+'px';direct.style.top=y+'px'
 }

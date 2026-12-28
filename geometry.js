@@ -64,6 +64,33 @@ function extend(t,d,g,bank=0,drive=''){
   return sample
  })
 }
+function crosses(p,q){
+ return Math.abs(p[2]-q[2])<.02&&!p[4]&&!q[4]&&!p[5]&&!q[5]&&
+  p[6]!=='station'&&q[6]!=='station'&&(!p[10]||p[10]==='cross')&&(!q[10]||q[10]==='cross')&&
+  !p[7]&&!q[7]&&Math.abs(Math.cos(p[3]-q[3]))<.1
+}
+// Recompute crossing zones from the current rails, including after trim or undo.
+// Bucket nearby samples so long layouts don't require an all-pairs scan.
+function markCrossings(path){
+ const cells=new Map()
+ for(let i=0;i<path.length;i++){
+  const p=path[i]
+  if(p[4]||p[5]||p[7]||p[10]||p[6]==='station')continue
+  const x=Math.floor(p[0]),y=Math.floor(p[1])
+  for(let u=x-1;u<=x+1;u++)for(let v=y-1;v<=y+1;v++){
+   const bucket=cells.get(u+','+v)
+   if(!bucket)continue
+   for(const j of bucket){
+    const q=path[j]
+    if(i-j>6&&Math.abs(p[0]-q[0])<.58&&Math.abs(p[1]-q[1])<.58&&
+       (p[0]-q[0])**2+(p[1]-q[1])**2<.58**2&&crosses(p,q))p[10]=q[10]='cross'
+   }
+  }
+  const key=x+','+y
+  if(!cells.has(key))cells.set(key,[])
+  cells.get(key).push(i)
+ }
+}
 function obstruction(existingPoints,nextPoints){
  if(!existingPoints.length||!nextPoints.length)return ''
  const tip=existingPoints[existingPoints.length-1], end=nextPoints[nextPoints.length-1]
@@ -81,9 +108,7 @@ function obstruction(existingPoints,nextPoints){
    const q=existingPoints[j], dx=p[0]-q[0],dy=p[1]-q[1]
    if(dx*dx+dy*dy>=.58*.58||Math.abs(p[2]-q[2])>=.75)continue
    if(newDistance+oldDistance[j]<1.1)continue
-   if((p[10]==='cross'||q[10]==='cross')&&Math.abs(p[2]-q[2])<.02&&
-      !p[4]&&!q[4]&&!p[5]&&!q[5]&&p[6]!=='station'&&q[6]!=='station'&&
-      !['air','water'].includes(p[10])&&!['air','water'].includes(q[10])&&Math.abs(Math.cos(p[3]-q[3]))<.1)continue
+   if(crosses(p,q))continue
    // Only the incoming side of a correctly aligned station join is exempt.
    // This also permits a straight approach that stops just before the station.
    const px=(p[0]-start[0])*Math.cos(start[3])+(p[1]-start[1])*Math.sin(start[3])
