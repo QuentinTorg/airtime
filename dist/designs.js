@@ -5,6 +5,7 @@ function validData(t){
  let previous=[0,0],count=0
  for(let p of t){
   if(!Array.isArray(p))return false
+  if(p[4]>=18&&(Math.abs(p[0])!==1||p[1]||p[2]||p.length>6))return false
   if(p[4]===17&&(![1,2,3].includes(p[0])||p[1]||p[2]||p[3]||p.length>6))return false
   const side=p[5]?1:0
   count+=p[4]===17?224:p[4]?144:p[0]?48:Math.abs(p[1])===3||Math.abs(previous[side])===3?32:8
@@ -119,6 +120,7 @@ function pack(){
  let w=(d+2)+5*(g+2+5*(b+1+3*(units.indexOf(p)+4*(id+12*r))))
  if(Math.abs(d)>2||Math.abs(g)>2||id>=12)w=7200+d+4+9*(g+3+7*(b+1+3*(units.indexOf(p)+4*(id+14*r))))
  if(id===14)w=30000+speed*20+d-1
+ if(id>=18)w=61010+16*(id-18)+4*units.indexOf(p)+2*Number(d<0)+r
  if(id===17)w=61004+2*(d-1)+r
  if(id===15||id===16)w=61000+(id-15)*2+r
  if(data.length&&data.at(-2)===(w>>8)&&data.at(-1)===(w&255)&&data.at(-3)<255)data[data.length-3]++
@@ -141,6 +143,10 @@ function unpack(code){
   if(w<61000)custom=[1+w%20,0,0,'',14,0,Math.floor((w-30000)/20)]
   else if(w<61004)custom=[1,0,0,'',15+Math.floor((w-61000)/2),w%2,0]
   else if(w<61010)custom=[1+Math.floor((w-61004)/2),0,0,'',17,w%2]
+  else if(w<61058){
+   const code=w-61010
+   custom=[code&2?-1:1,0,0,units[(code>>2)&3],18+(code>>4),code&1]
+  }
   else throw Error()
   w=0
  }
@@ -204,13 +210,13 @@ function inspectPiece(index){
  $('#switchEdit').hidden=piece[4]!==17
  if(piece[4]===17)$('#switchStyle').value=piece[0]
  $('#jumpTune').hidden=piece[4]!==14
- $('#powerLabel').hidden=piece[4]>=14
+ $('#powerLabel').hidden=[14,15,16,17].includes(piece[4])
  if(piece[4]===14)setupGap(index)
  $('#pieceLabel').textContent=(elements[piece[4]]||pieceName(0,piece[0]))+' · '+(index+1)
  $('#editShape').hidden=!!piece[4]
  for(let opt of $('#newTurn').options)if(Math.abs(+opt.value)===1)opt.hidden=+opt.value!==piece[0]
  $('#newTurn').value=piece[0];$('#newSlope').value=piece[1];$('#newBank').value=piece[2]
- $('#newPower').disabled=piece[4]>=14;$('#newPower').value=piece[3];$('#editHint').textContent=''
+ $('#newPower').disabled=[14,15,16,17].includes(piece[4]);$('#newPower').value=piece[3];$('#editHint').textContent=''
  draw();$('#pieceEdit').showModal()
 }
 // Track instructions are relative. Splicing one and replaying the sequence
@@ -224,7 +230,7 @@ function beginInsert(after){
  plan={insert:true,index:selected,after,slot,side,anchor,closed:match(tip),
        controls:[turn,grade,bank,drive],original:points}
  $('#pieceEdit').close()
- turn=0;grade=anchor[4];bank=Math.round(anchor[5]*6/Math.PI)
+ turn=0;grade=anchor[4];bank=Math.round(bankTrim(anchor)*6/Math.PI)
  drive=piece[4]?'':piece[3]
  updateInsert()
 }
@@ -232,7 +238,7 @@ function beginInsert(after){
 // return track, without removing or rewriting any original instructions.
 function closeInsertion(candidate,path,start,side){
  const a=path[0],b=path.at(-1)
- if(!equal(a[4]-b[4])||!equal(a[5]-b[5])||Math.cos(a[3]-b[3])<.999999)return
+ if(!equal(a[4]-b[4])||!equal(1-Math.cos(a[5]-b[5]))||Math.cos(a[3]-b[3])<.999999)return
  const sign=side===backwards?1:-1
  const dx=(a[0]-b[0])*sign,dy=(a[1]-b[1])*sign,dz=(a[2]-b[2])*sign
  const n=Math.round(Math.max(Math.abs(dx),Math.abs(dy))),g=Math.round(2*dz)

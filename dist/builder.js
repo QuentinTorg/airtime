@@ -37,7 +37,7 @@ function saveTrack(){
  catch{$('#saveInfo').textContent='Storage unavailable';if(storageOK)say('Storage full · Keep this tab open');storageOK=false}
 }
 function nextPiece(p,d,g,b=bank,power=drive){return extend(p,d,g,b*Math.PI/6,power)}
-function match(p){let q=points[0];return Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<1e-5&&Math.cos(p[3]-q[3])>.999999&&equal(p[4]-q[4])&&equal(p[5]-q[5])}
+function match(p){let q=points[0];return Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<1e-5&&Math.cos(p[3]-q[3])>.999999&&equal(p[4]-q[4])&&equal(1-Math.cos(p[5]-q[5]))}
 const equal=n=>Math.abs(n)<1e-6
 let checks=new Map()
 function problem(d,g,b=bank){
@@ -157,9 +157,9 @@ function adjustApproach(){
 }
 function finish(){
  let root=tip,lead=[],base=points[0]
- if(base[4]||base[5]){say('Level and unbank the other end first');return}
+ if(base[4]||Math.abs(bankTrim(base))>1e-6){say('Level and unbank the other end first');return}
  const local=p=>[(p[0]-base[0])*Math.cos(base[3])+(p[1]-base[1])*Math.sin(base[3]),(p[1]-base[1])*Math.cos(base[3])-(p[0]-base[0])*Math.sin(base[3])]
- if(root[4]||root[5]||!equal(root[2]-base[2])){
+ if(root[4]||Math.abs(bankTrim(root))>1e-6||!equal(root[2]-base[2])){
   // Try short grade corrections before seeking a planar return.
   let best=null
   for(let g of [0,1,-1,2,-2])for(let n=0;n<=22;n++){
@@ -172,11 +172,15 @@ function finish(){
   if(!best){say('Level out near '+Math.round(base[2]*4)+' m first');return}
   root=best.p;lead=best.path
  }
+ if(inverted(root)!==inverted(base)){
+  const roll=[1,0,0,'',18]
+  lead.push(roll);root=pieceArc(root,roll).at(-1)
+ }
  let tries=0,visited=0
  function tryPath(path){
  let all=points.slice(),extra=[]
  for(let spec of path){
- let arc=nextPiece(all.at(-1),...spec)
+ let arc=pieceArc(all.at(-1),spec)
  if(obstruction(all,arc))return false
  all.push(...arc);extra.push(...arc)
  }

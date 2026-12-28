@@ -17,7 +17,12 @@ function verticalArc(p,g,bank,drive){
   return [x+l*Math.cos(a),y+l*Math.sin(a),z+v,a,g,p[5]+(bank-p[5])*t*t*(3-2*t),drive,pitch]
  })
 }
+// A regular bank is a trim around the current rider orientation.
+function inverted(p){return Math.cos(p[5]||0)<0}
+function rollBase(p){return inverted(p)?Math.sign(p[5])*Math.PI:0}
+function bankTrim(p){return (p[5]||0)-rollBase(p)}
 function extend(t,d,g,bank=0,drive=''){
+ bank+=rollBase(t)
  const [x,y,z,a,h]=t
  if(Math.abs(h)===3||Math.abs(g)===3)return verticalArc(t,g,bank,drive)
  const wide=Math.abs(d)===4,diagonal=Math.abs(d)===3,scale=stride(a)
@@ -104,8 +109,9 @@ function checkLane(existingPoints,nextPoints){
  if(!existingPoints.length||!nextPoints.length)return ''
  const tip=existingPoints[existingPoints.length-1], end=nextPoints[nextPoints.length-1]
  if(nextPoints.some(p=>p[2]<.24)||end[2]<.24+(end[4]===-3?2:Math.max(0,-end[4]/4)))return 'Too low to level out safely.'
+ if(nextPoints.some(p=>p[2]<.85&&Math.cos(p[5]||0)*Math.cos(p[7]??gradeAngle(p[4]))<-.5))return 'Climb higher for rider clearance.'
  const start=existingPoints[0], near=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<1e-6&&Math.abs(a[2]-b[2])<1e-6
- const aligned=p=>Math.cos(p[3]-start[3])>1-1e-6&&Math.abs(p[4]-start[4])<1e-6&&Math.abs((p[5]||0)-(start[5]||0))<1e-6
+ const aligned=p=>Math.cos(p[3]-start[3])>1-1e-6&&Math.abs(p[4]-start[4])<1e-6&&Math.cos((p[5]||0)-(start[5]||0))>1-1e-6
  if(near(tip,start)&&aligned(tip)&&existingPoints.length>1)return 'Track already joins the station.'
  const endsAtStation=near(end,start)&&aligned(end)
  const oldDistance=new Array(existingPoints.length).fill(0)

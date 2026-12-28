@@ -29,7 +29,7 @@ function stuntArc(p,spec){
    let vel=(b,c,d)=>u*u*b+2*u*t*(c-b)+t*t*(d-c)
    let q=put(gap+pos(x1,x2,dx),land+pos(z1,z2,end-land),0,'catch')
    q[7]=Math.atan2(vel(z1,z2,end-land),vel(x1,x2,dx))
-   q[4]=grade;q[5]=p[5]*u*u*(1+2*t)
+   q[4]=grade;q[5]=rollBase(p)+bankTrim(p)*u*u*(1+2*t)
   }
  }else if(id===15){
   for(let i=1;i<=16;i++)put(step*i/8,p[2],0,'cross')
@@ -54,6 +54,7 @@ function previewStunt(id,size=1){
   if(tip[4]===3&&speed/10<=size*.16*9.81)return fail('Catch before the train falls back')
  }else{
   size=1
+  if(inverted(tip))return fail('Half roll upright first')
   if(tip[4]||tip[5])return fail('Level and unbank first')
   if(id===16&&tip[2]>1.5)return fail('Drop to 6 m or lower')
  }

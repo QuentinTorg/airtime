@@ -149,3 +149,12 @@ dialog#menu{padding-top:0;scroll-padding-top:84px}
 #pieceEdit .insertActions button{padding:0 3px;font-size:13px}
 .insertStatus{min-height:34px;gap:6px}
 .insertStatus small{font-weight:650;text-align:right}
+#halfRoll{flex:1.35;gap:2px;font-size:12px;color:#066f65;background:#d9f3ed}
+#halfRoll svg{width:21px;flex:none}
+#halfRoll.inverted{background:#087569;color:white}
+.dark #halfRoll{background:#185851;color:#a9fff1}
+.dark #halfRoll.inverted{background:#75edd3;color:#113432}
+.aux button{min-width:0}
+.twistOptions button:nth-child(3),.twistOptions:has(:nth-child(3)) button{flex-direction:column;padding:5px 1px;font-size:11px}
+.twistOptions:has(:nth-child(3)) svg{width:66px;height:32px}
+@media(max-width:370px){#halfRoll{font-size:11px}#halfRoll svg{width:16px}#powerBtn{font-size:11px}}
