@@ -20,7 +20,7 @@ function stuntArc(p,spec){
   const grade=vertical?p[4]:Math.max(-2,Math.min(2,Math.round(2*vy/vx)))
   const dx=vertical?0:Math.ceil((gap+1.2)/step)*step-gap
   const nominal=vertical?Math.sign(grade)*1.5:dx*(Math.max(-1.6,Math.min(1.6,vy/vx))+grade/2)/2
-  const end=vertical?Math.round((land+nominal)*2)/2:Math.max(grade===-1?.75:grade===-2?1:.25,Math.round((land+nominal-grade/4)*2)/2+grade/4)
+  const end=vertical?Math.round((land+nominal)*2)/2:Math.max(grade===-1?.75:grade===-2?1:grade===0?.5:.25,Math.round((land+nominal-grade/4)*2)/2+grade/4)
   const k=Math.hypot(dx,end-land)/3,exit=gradeAngle(grade,step)
   const x1=k*Math.cos(tilt),x2=dx-k*Math.cos(exit),z1=k*Math.sin(tilt),z2=end-land-k*Math.sin(exit)
   for(let i=1;i<=24;i++){
@@ -179,9 +179,9 @@ function prepareTrains(){
  for(let i=1;i<points.length;i++)if(points[i][10]==='cross'&&points[i-1][10]!=='cross')ride.crossings.push(lengths[i-1])
  ride.bounds=[]
  if(ride.status==='end'||ride.status==='miss'){
-  const f=ride.frames.at(-1),v=Math.max(.5,f.v),[p,axis]=pointFrame(f.s)
+  const f=ride.frames.at(-1),v=Math.max(.5,f.v),[p,axis,right,up]=pointFrame(f.s)
   const vz=axis[2]*v,fall=(vz+Math.sqrt(vz*vz+78.48*p[2]))/9.81
-  ride.exit={v,axis,p,fall,horizontal:v*Math.hypot(axis[0],axis[1])}
+  ride.exit={v,axis,right,up,p,fall,horizontal:v*Math.hypot(axis[0],axis[1])}
   ride.duration+=fall+Math.min(4,(cars-1)*(profile().spacing)/v)+breakupTime
   for(let t of [0,fall/2,fall])ride.bounds.push(flying(t)[0])
  }
@@ -202,6 +202,9 @@ function dispatchTrain(){
 function flying(t){
  let {v,axis,p}=ride.exit
  let q=V.add(p,axis,v*t/4);q[2]-=9.81*t*t/8
+ // A vertical launch falls tail-first. The velocity reverses at the apex,
+ // but there is no rotation to turn the cars (or the rider) upside down.
+ if(ride.exit.horizontal<1e-6)return [q,axis,ride.exit.right,ride.exit.up]
  let f=V.unit(V.add(axis,[0,0,-9.81*t/v]))
  let r=V.unit(V.cross([0,0,1],f))
  if(Math.hypot(...r)<.5)r=basis(points[indexAt(ride.raw.stopDistance)])[1]
