@@ -208,6 +208,84 @@ function inspectPiece(index){
  $('#newPower').disabled=piece[4]>=14;$('#newPower').value=piece[3];$('#editHint').textContent=''
  draw();$('#pieceEdit').showModal()
 }
+// Track instructions are relative. Splicing one and replaying the sequence
+// moves only the rest of that build end. The saved track stays untouched.
+function beginInsert(after){
+ const piece=track[selected],side=!!piece[5]
+ // Before and after refer to travel order, even on the rear branch.
+ const slot=selected+Number(after!==side)
+ const prefix=track.slice(0,slot)
+ const anchor=route(prefix,side).at(-1)
+ plan={insert:true,index:selected,after,slot,side,anchor,closed:match(tip),
+       controls:[turn,grade,bank,drive],original:points}
+ $('#pieceEdit').close()
+ turn=0;grade=anchor[4];bank=Math.round(anchor[5]*6/Math.PI)
+ drive=piece[4]?'':piece[3]
+ updateInsert()
+}
+// Balance a short insertion on an opposing straight. Only extend unpowered
+// return track, without removing or rewriting any original instructions.
+function closeInsertion(candidate,path,start,side){
+ const a=path[0],b=path.at(-1)
+ if(!equal(a[4]-b[4])||!equal(a[5]-b[5])||Math.cos(a[3]-b[3])<.999999)return
+ const sign=side===backwards?1:-1
+ const dx=(a[0]-b[0])*sign,dy=(a[1]-b[1])*sign,dz=(a[2]-b[2])*sign
+ const n=Math.round(Math.max(Math.abs(dx),Math.abs(dy))),g=Math.round(2*dz)
+ if(n<1||n>2||Math.abs(g)>2||!equal(g/2-dz))return
+ const ends=new Map()
+ for(const p of path)if(p[8]!=null&&(sign===1||!ends.has(p[8])))ends.set(p[8],p)
+ const plain=p=>p&&!p[0]&&!p[1]&&!p[2]&&!p[3]&&!p[4]&&!!p[5]===side
+ for(let i=candidate.length-1;i>start;i--){
+  if(!plain(candidate[i])||!plain(candidate[i-1]))continue
+  const angle=ends.get(i)[3],span=n*stride(angle)*sign
+  if(!equal(dx-span*Math.cos(angle))||!equal(dy-span*Math.sin(angle)))continue
+  const result=candidate.slice()
+  result.splice(i,0,...Array.from({length:n},(_,j)=>[0,j?0:g,0,'',0,+side]))
+  if(!validData(result))return
+  const fitted=route(result,backwards,true)
+  if(fitted)return {candidate:result,path:fitted,index:i,count:n}
+  return
+ }
+}
+function updateInsert(){
+ const {slot,side,anchor,closed,original}=plan
+ const next=track.slice(slot).find(p=>!!p[5]===side)
+ const added=[[turn,grade,bank,drive,0,+side]]
+ // A loop needs a level entry. Keep that transition in the same undo step.
+ if(next?.[4]&&next[4]!==14&&(bank||grade&&!followsSlope(next[4]))){
+  added.push([0,followsSlope(next[4])?grade:0,0,'',0,+side])
+ }
+ let candidate=track.slice()
+ candidate.splice(slot,0,...added)
+ const limit=!validData(candidate)
+ let path=limit?null:route(candidate,backwards)
+ const balance=closed&&path&&!turn&&closeInsertion(candidate,path,slot+added.length,side)
+ if(balance){candidate=balance.candidate;path=balance.path}
+ const low=path?.some(p=>p[2]<.24)
+ const clear=path&&!low&&(balance||route(candidate,backwards,true))
+ plan.candidate=clear?candidate:null
+ // Keep even a colliding proposal visible so the conflict is easy to find.
+ points=path||original;tip=points.at(-1);measurePath()
+ selected=path?slot:-1
+ plan.marker=path?points.find(p=>p[8]===slot):anchor
+ plan.returnMarker=balance?points.find(p=>p[8]===balance.index):null
+ plan.warning=limit?'Track limit reached':!path?'Check the adjoining slope':low?'Below ground':!clear?'Track blocked':closed&&!match(tip)?'Opens circuit':''
+ plan.note=plan.warning||(balance?'Auto-fit · +'+balance.count+' on return':added.length>1?'Includes transition':match(tip)?'Circuit joined':'')
+ ui();if(fitted)fit();else layout()
+}
+function endInsert(apply){
+ const {candidate,controls,warning,slot}=plan
+ if(apply&&!candidate)return
+ const [d,g,b,p]=controls
+ turn=d;grade=g;bank=b;drive=p
+ plan=null
+ if(apply){
+  commit(candidate)
+  if(warning)say('Circuit open · Try Finish')
+  else if(candidate.slice(slot+1).some(p=>p[4]===14))say('Retest jumps')
+ }else refresh()
+ fit()
+}
 function changePiece(kind){
  let t=track.slice(),s=t[selected].slice(),back=!!s[5]
  if(kind==='trim')t=t.filter((p,i)=>i<selected||!!p[5]!==back)

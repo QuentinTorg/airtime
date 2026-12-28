@@ -42,6 +42,7 @@ Open a layout below, then press **Test**. To keep an existing draft, use **☰ �
 ## Make it yours
 
 - **Start fresh.** Choose **☰ → New**. Pick steel, wooden, single rail, inverted or toy. Use **Power** to add a chain lift to your first climb.
+- **Extend a hill.** Tap a track piece and choose **Insert before** or **Insert after**. Preview the new shape, then tap **Insert**. Undo restores the whole layout.
 - **Push your luck.** Add a jump from **Special** and adjust the landing with **+** and **−**. Change the approach speed and you might miss the catch.
 - **Ride a shuttle.** [Boomerang](https://quentintorg.github.io/airtime/#ride=2.04.CAC7ARyZAUXx.Boomerang) jumps straight up and lands tail-first. Use **Build backward** to add a second spike behind the station.
 - **Race your own train.** Cross two level straights at a right angle, start a test and tap **+ Train**. Timing matters.

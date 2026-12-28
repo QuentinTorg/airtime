@@ -116,7 +116,8 @@ dialog .row button{float:none}
 <div id=nameError role=alert></div>
 <div class=row><button type=button onclick="nameDialog.close()">Cancel</button><button class=primary id=nameSubmit type=submit>Save</button></div>
 </form></dialog>
-<dialog id=pieceEdit onclose="selected=-1;draw()"><button onclick="pieceEdit.close()">Cancel</button><h2 id=pieceLabel></h2>
+<dialog id=pieceEdit onclose="if(!plan?.insert){selected=-1;draw()}"><button onclick="pieceEdit.close()">Cancel</button><h2 id=pieceLabel></h2>
+<div class="row insertActions"><button onclick="beginInsert(false)">＋ Insert before</button><button onclick="beginInsert(true)">＋ Insert after</button></div>
 <div id=editShape><label>Direction<select id=newTurn><option value=-4>Wide left</option><option value=-3>45° left</option><option value=3>45° right</option><option value=4>Wide right</option><option value=-2>Tight left</option><option value=-1>Left (original)</option><option value=0>Straight</option><option value=1>Right (original)</option><option value=2>Tight right</option></select></label>
 <label>Slope<select id=newSlope><option value=-3>Vertical down</option><option value=3>Vertical up</option><option value=-2>Steep down</option><option value=-1>Drop</option><option value=0>Level</option><option value=1>Climb</option><option value=2>Steep up</option></select></label>
 <label>Bank<select id=newBank><option value=-1>Left</option><option value=0>None</option><option value=1>Right</option></select></label></div>
