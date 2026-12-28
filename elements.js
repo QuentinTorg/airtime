@@ -1,5 +1,5 @@
 // Parametric elements are sampled in their local frame. Pitch stays continuous through vertical.
-const elements=['','Loop','Corkscrew','Barrel roll','Helix up','Helix down','Vertical drop','Immelmann','Dive loop','Zero-G roll','Airtime hill','S-bend','Half loop ↑','Half loop ↓','Jump','Crossover','Splash zone']
+const elements=['','Loop','Corkscrew','Barrel roll','Helix up','Helix down','Vertical drop','Immelmann','Dive loop','Zero-G roll','Airtime hill','S-bend','Half loop ↑','Half loop ↓','Jump','Crossover','Splash zone','Switch']
 const TAU=2*Math.PI
 function shape(id,t){
  let a=t*TAU,e=t*t*(3-2*t),q=TAU*e,k=Math.sin(a),h=1-Math.cos(a),w=Math.sin(Math.PI*t)**2
@@ -97,9 +97,10 @@ function specialArc(p,id,mirror=1,power=''){
  }
  return arc
 }
-function mirrorPoint(p){return [p[0],p[1],p[2],p[3]+Math.PI,-p[4],-p[5],p[6],p[7]==null?undefined:-p[7],p[8],!p[9],...p.slice(10)]}
+function mirrorPoint(p){const q=[p[0],p[1],p[2],p[3]+Math.PI,-p[4],-p[5],p[6],p[7]==null?undefined:-p[7],p[8],!p[9],...p.slice(10)];if(p.alt)q.alt=mirrorPoint(p.alt);return q}
 function pieceArc(p,spec){
  let [d,g,b,unit,id]=spec
+ if(id===17)return switchArc(p,d)
  if(id>=14)return stuntArc(p,spec)
  return id?specialArc(p,id,d||1,unit):extend(p,d,g,b*Math.PI/6,unit)
 }
@@ -114,7 +115,7 @@ function route(t,reverse=false,check=false){
   if(spec[4]===16&&last[2]>1.5)return null
   if(!spec[4]&&(Math.abs(last[4])===3||Math.abs(spec[1])===3)&&(spec[0]||last[4]*spec[1]<0))return null
   let arc=pieceArc(last,spec)
-  for(let p of arc)p[8]=i
+  for(let p of arc){p[8]=i;if(p.alt)p.alt[8]=i}
   branch.push(...arc)
  }
  let a=+reverse,b=1-a,src=reverse?base.map(mirrorPoint).reverse():base
@@ -134,6 +135,7 @@ function route(t,reverse=false,check=false){
  return path
 }
 function previewElement(id,sign=1,slope=plan?.element===id?plan.slope:tip[4]){
+ if(id===17)return previewSwitch(sign)
  if(id>=14)return previewStunt(id,sign)
  let extra=[],specs=[],p=tip
  const g=followsSlope(id)?slope:0
@@ -188,9 +190,45 @@ function twistOptions(id,sign){
  ).join('')+'</div>'
 }
 function catalog(){
- let html=stuntCards()
+ let html=stuntCards()+'<button onclick="previewSwitch()"><svg aria-hidden="true" viewBox="0 0 100 50" stroke-width="5" fill="none" stroke-linecap="round"><path d="M6 25 C25 25 25 8 50 8 S75 25 94 25" stroke="currentColor"/><path d="M6 25 C25 25 25 42 50 42 S75 25 94 25" stroke="#ff8848"/></svg>Switch</button>'
  for(const id of [1,12,13,2,3,9,7,8]){
   html+='<button onclick="previewElement('+id+')">'+trackIcon(id,followsSlope(id)?tip[4]:0)+elements[id]+'</button>'
  }
  $('#elementList').innerHTML=html;$('#elementHint').textContent='';$('#elementDialog').showModal()
+}
+
+// A paired turnout has one grid exit. Mirrored lanes have identical distance,
+// height and resistance, so either route uses the same longitudinal solution.
+const switchStyles=['Compact','Wide','Twin roll']
+function switchArc(start,style){
+ const [x,y,z,a]=start,span=style===1?8:14,n=span*8
+ const scale=stride(a),run=style===1?4:5,width=style===1?1:1.65
+ return Array.from({length:n},(_,i)=>{
+  const m=(i+1)/8,u=Math.min(1,m/run,(span-m)/run)
+  const lateral=width*u*u*(3-2*u),yaw=Math.atan((m<span/2?1:-1)*width*6*u*(1-u)/run)
+  const t=Math.max(0,Math.min(1,(m-4)/6))
+  const roll=style===3&&t<1?TAU*t*t*(3-2*t):0
+  function lane(k){
+   const p=[x+scale*(m*Math.cos(a)-k*lateral*Math.sin(a)),y+scale*(m*Math.sin(a)+k*lateral*Math.cos(a)),z,a+k*yaw,0,k*roll,'']
+   if(roll)p[7]=0
+   p[10]='switch'
+   return p
+  }
+  const p=lane(-1)
+  p.alt=lane(1)
+  return p
+ })
+}
+function previewSwitch(style=1){
+ const lead=tip[4]||tip[5]?extend(tip,0,0):[],pieces=lead.length?[[0,0,0,'']]:[]
+ const path=lead.concat(switchArc(lead.at(-1)||tip,style))
+ const reason=obstruction(points,path)
+ if(reason){if(plan)say(reason);else $('#elementHint').textContent=reason;return}
+ pieces.push([style,0,0,'',17])
+ $('#elementDialog').close()
+ plan={element:17,sign:style,pieces,path,note:'Alternates after each train'}
+ ui();fit()
+}
+function switchOptions(style){
+ return '<div class="row">'+switchStyles.map((name,i)=>'<button class="'+(style===i+1?'active':'')+'" aria-pressed="'+(style===i+1)+'" onclick="previewSwitch('+(i+1)+')">'+name+'</button>').join('')+'</div>'
 }

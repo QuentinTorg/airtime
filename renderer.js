@@ -11,12 +11,14 @@ function basis(p){
  let r=[-Math.sin(a),Math.cos(a),0],u=V.cross(f,r)
  return [f,V.add(r.map(k=>k*Math.cos(b)),u,-Math.sin(b)),V.add(u.map(k=>k*Math.cos(b)),r,Math.sin(b))]
 }
-function pointFrame(m){
+function pointFrame(m,train=ride?.focus,time=typeof rideClock==="number"?rideClock:0){
  if(m<0&&ride?.rearOverrun||m>lengths.at(-1)&&ride?.overrun){
   const p=m<0?points[0]:points.at(-1),[f,r,u]=basis(p)
   return [V.add(p,f,(m<0?m:m-lengths.at(-1))/4),f,r,u]
  }
  let ix=indexAt(m),a=points[ix-1],b=points[ix],t=Math.min(1,Math.max(0,(m-lengths[ix-1])/(lengths[ix]-lengths[ix-1])))
+ if(a.alt)a=laneAt(a,train,time)
+ if(b.alt)b=laneAt(b,train,time)
  let from=basis(a),to=basis(b)
  return [a.slice(0,3).map((n,j)=>n+(b[j]-n)*t),...from.map((v,j)=>V.unit(V.add(v,V.diff(to[j],v),t)))]
 }
@@ -291,7 +293,7 @@ function makeRenderer(){
    ])quad(edge(k,z),edge(k,z,1),edge(m,h,1),edge(m,h),col)
   }
  }
- let hi=preview?'#25deca':selected>=0&&p[8]===selected?'#ff37b0':colorAt(i)
+ let hi=preview?'#25deca':selected>=0&&p[8]===selected?'#ff37b0':p[10]==='switch'&&!heat?(p.alt?'#f49122':'#048b9b'):colorAt((path.offset||0)+i)
  let col=hi||(p[10]==='cross'?'#f8bd23':hanging?'#12bcb4':toy?'#1b638f':'#ff662a'),strut=hi||(hanging?'#086887':toy?'#f6c319':'#bb3819')
  if(last){
  if(wood){
@@ -381,6 +383,7 @@ function makeRenderer(){
  let rebuild=old!==points||key!==changed
  if(rebuild){for(let pattern of patterns.values())pattern.rows.length=0
  old=points;key=changed;pools=[];data=[];stock(points,false,detail)
+ for(const lane of extraRails(points))stock(lane,false,detail)
  if(first&&!toy){
   const dark=night()
   for(let tree of clearTrees(points))pine(tree,dark,(ps,col)=>{
@@ -396,7 +399,11 @@ function makeRenderer(){
  drawSockets(rebuild,first?camera:null)
  data=[]
  previewPools=[]
- if(ghost)stock([plan?.anchor||tip,...ghost],true)
+ if(ghost){
+  const preview=[plan?.anchor||tip,...ghost]
+  stock(preview,true)
+  for(const lane of extraRails(preview))stock(lane,true)
+ }
  if(cars)vehicles(s,first,([p,f,r,u],train)=>{
  let q=(x,y,z)=>V.add(V.add(V.add(p,f,x),r,y),u,z)
  let paint=carPaint(train)

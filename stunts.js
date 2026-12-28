@@ -98,7 +98,9 @@ function contactBetween(start,delay){
    let delta=Math.abs(g.s-f.s)
    if(simClosed)delta=Math.min(delta,Math.abs(raw.length-delta))
    if(delta<(cars-1)*spacing+(spacing-.24)){
-    return {t,start,delay,point:atDistance(f.s)}
+    if(!ride.passes.some(p=>f.s>=p.lo&&f.s<=p.hi+cars*spacing||g.s>=p.lo&&g.s<=p.hi+cars*spacing)||simClosed&&Math.abs(g.s-f.s)>raw.length/2)return {t,start,delay,point:atDistance(f.s)}
+    const point=switchContact(start,delay,t,g.s,f.s)
+    if(point)return {t,start,delay,point}
    }
    if(!crossing||!ride.crossings.some(m=>(f.s>=m-4&&f.s<=m+24)||(g.s>=m-4&&g.s<=m+24)))continue
    let a=atDistance(f.s),b=atDistance(g.s)
@@ -122,16 +124,20 @@ function contactBetween(start,delay){
 // A crash removes only its participants. Resolve potential contacts in time
 // order so a wreck cannot trigger another collision later on the course.
 function timetable(){
- const raw=ride.raw,events=[],stops=new Map()
- for(let i=1;i<ride.starts.length;i++)for(let j=0;j<i;j++){
-  let event=contactBetween(ride.starts[j],ride.starts[i])
-  if(event)events.push(event)
- }
+ const raw=ride.raw,stops=new Map()
  ride.crashes=[]
- for(let event of events.sort((a,b)=>a.t-b.t)){
-  const {t,start,delay}=event
-  if(stops.has(start)||stops.has(delay))continue
-  stops.set(start,t);stops.set(delay,t)
+ // Removing a crashed train can change who gets the next lane.
+ while(true){
+  const events=[]
+  scheduleSwitches(stops)
+  for(let i=1;i<ride.starts.length;i++)for(let j=0;j<i;j++){
+   if(stops.has(ride.starts[i])||stops.has(ride.starts[j]))continue
+   let event=contactBetween(ride.starts[j],ride.starts[i])
+   if(event)events.push(event)
+  }
+  if(!events.length)break
+  const event=events.sort((a,b)=>a.t-b.t)[0]
+  stops.set(event.start,event.t);stops.set(event.delay,event.t)
   ride.crashes.push(event)
  }
  ride.stops=stops
@@ -177,6 +183,7 @@ function focusAt(t){
 const breakupTime=2.15
 function prepareTrains(){
  ride.raw={...ride}
+ ride.passes=switchPasses()
  ride.starts=[0];ride.duration=ride.seconds;ride.hasCross=points.some(p=>p[10]==='cross')
  ride.crossings=[]
  for(let i=1;i<points.length;i++)if(points[i][10]==='cross'&&points[i-1][10]!=='cross')ride.crossings.push(lengths[i-1])
@@ -215,7 +222,7 @@ function flying(t){
  if(Math.hypot(...r)<.5)r=basis(points[indexAt(ride.raw.stopDistance)])[1]
  return [q,f,r,V.cross(f,r)]
 }
-function carPose(t,i){
+function carPose(t,i,train=ride.focus){
  const raw=ride.raw,f=frameAt(t)
  let s=f.s
  if(ride.exit&&t>=raw.seconds){
@@ -228,7 +235,7 @@ function carPose(t,i){
  }else if(t>raw.seconds&&raw.status!=='stall')return null
  let m=carPosition(s,i)
  if(m<0&&!ride.rearOverrun)return null
- return {pose:pointFrame(m),water:points[indexAt(m)][10]==='water'}
+ return {pose:pointFrame(m,train,ride.starts[train]+t),water:points[indexAt(m)][10]==='water'}
 }
 function vehicles(s,first,car,fragment){
  if(!ride){
@@ -244,7 +251,7 @@ function vehicles(s,first,car,fragment){
   let hit=ride.stops.get(start)??Infinity,time=Math.min(rideClock,hit)-start
   if(time<0||rideClock>=hit+breakupTime)continue
   for(let i=0;i<cars;i++){
-   let state=carPose(time,i)
+   let state=carPose(time,i,train)
    if(!state)continue
    let {pose,water,wreck,age}=state
    if(pose&&rideClock>=hit){wreck=pose[0];age=rideClock-hit}
@@ -336,5 +343,73 @@ function breakCar(pose,train,i,age,car,fragment){
   if(!fade)continue
   const part=t<.81+.05*(j%4)?kind:null
   fragment(q,(part?radius:Math.min(.085,radius))*fade,shade,spin+j*1.71,part)
+ }
+}
+
+// Record each entry once in simulated time. A reversal inside the turnout
+// stays on its original lane until the last axle leaves the entire piece.
+function switchPasses(){
+ const passes=[],tail=(cars-1)*profile().spacing
+ for(let i=0;i<points.length;i++){
+  const p=points[i]
+  if(!p.alt)continue
+  const lo=lengths[p[9]?i:i-1]
+  while(points[i+1]?.alt&&points[i+1][8]===p[8])i++
+  const hi=lengths[p[9]?i+1:i]
+  let pass
+  for(const {t,s,v} of ride.raw.frames){
+   if(s<lo||s-tail>hi){
+    if(pass){pass.end=t;pass=null}
+    continue
+   }
+   if(!pass){
+    pass={id:p[8],lo,hi,reverse:v<0,enter:t,end:Infinity,clear:Infinity}
+    passes.push(pass)
+   }
+   if(!Number.isFinite(pass.clear)&&(pass.reverse?s<hi:s-tail>lo))pass.clear=t
+  }
+ }
+ return passes
+}
+// Each switch remembers its own setting across dispatches. Rebuild the
+// event list on dispatch so scrubbing and replay never advance a switch.
+function scheduleSwitches(stops){
+ const events=[],state=new Map()
+ ride.routes=ride.starts.map((start,train)=>{
+  const routes=new Map(),stop=stops.get(start)??Infinity
+  for(const p of ride.passes){
+   if(start+p.enter>stop)continue
+   const visit={...p,train,enter:start+p.enter,end:Math.min(start+p.end,stop)}
+   events.push(visit)
+   if(!routes.has(p.id))routes.set(p.id,[])
+   routes.get(p.id).push(visit)
+  }
+  return routes
+ })
+ for(const visit of events.sort((a,b)=>a.enter-b.enter)){
+  const {id,enter,train,clear}=visit,prior=state.get(id)
+  visit.alt=prior?prior.next:false
+  // A following nose cannot throw a locked switch under the tail.
+  if(prior&&enter<prior.free){visit.alt=prior.current;continue}
+  const free=ride.starts[train]+clear
+  state.set(id,{current:visit.alt,free:Math.min(free,visit.end),
+   next:free<=visit.end&&isFinite(free)?!visit.alt:visit.alt})
+ }
+}
+function laneAt(p,train,time){
+ if(!p.alt||!ride?.routes)return p
+ const visits=ride.routes[train]?.get(p[8])
+ return visits?.find(v=>v.enter<=time&&time<=v.end)?.alt?p.alt:p
+}
+function switchContact(start,delay,t,a,b){
+ const first=ride.starts.indexOf(start),second=ride.starts.indexOf(delay)
+ for(let i=0;i<cars;i++){
+  const m=carPosition(a,i),u=pointFrame(m,first,t)[0]
+  for(let j=0;j<cars;j++){
+   const n=carPosition(b,j)
+   if(Math.abs(m-n)>profile().spacing)continue
+   const v=pointFrame(n,second,t)[0]
+   if(Math.hypot(...V.diff(u,v))*4<profile().spacing-.24)return u
+  }
  }
 }
