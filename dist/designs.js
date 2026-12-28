@@ -54,7 +54,7 @@ function duplicate(i){books.unshift({...books[i],name:books[i].name.slice(0,44)+
 function openDesign(i){try{loadDesign(books[i]);$('#files').close()}catch{$('#fileMsg').textContent='Cannot open this layout'}}
 function loadDesign(item){
  if(!item||!validData(item.t)||!route(item.t,false,true))throw Error('Invalid design')
- stash();backwards=false;useType(item.toy?'toy':item.kit);cars=[1,2,3,4].includes(item.cars)?item.cars:4;designName=String(item.name||'Untitled').slice(0,50)
+ stash();backwards=false;useType(item.toy?'toy':item.kit);cars=trainLength(item.cars);designName=String(item.name||'Untitled').slice(0,50)
  bank=grade=turn=0;drive='';commit(item.t);fit()
 }
 // A 16-bit instruction plus a repeat count. Links are self-contained.
@@ -74,7 +74,7 @@ function pack(){
 }
 function unpack(code){
  let [version,kind,encoded,...title]=code.split('.')
- if(encoded.length>10000||!(version==='4'&&/^[wsh][1-4]$/.test(kind)||version==='1'&&/^[01]$/.test(kind)||version==='2'&&/^[01][1-4]$/.test(kind)||version==='3'&&/^1[1-4][bl]$/.test(kind)))throw Error()
+ if(encoded.length>10000||!(version==='4'&&/^[wsh][1-8]$/.test(kind)||version==='1'&&/^[01]$/.test(kind)||version==='2'&&/^[01][1-8]$/.test(kind)||version==='3'&&/^1[1-8][bl]$/.test(kind)))throw Error()
  let bytes=atob(encoded.replaceAll('-','+').replaceAll('_','/')),t=[]
  if(bytes.length%3)throw Error()
  for(let i=0;i<bytes.length;i+=3){
@@ -115,7 +115,7 @@ function initDesign(){
  roomStyle=localStorage.airtimeRoom==='living'?'living':'bedroom'
  let [name,indoor,style]=JSON.parse(localStorage.getItem('airtime.meta')||'["Pine Run",false]')
  designName=name;useType(indoor?'toy':style);light=localStorage.airtimeLight||'auto';snapViews=localStorage.airtimeSnap!=='off'
- cars=[1,2,3,4].includes(+localStorage.airtimeCars)?+localStorage.airtimeCars:4;books=JSON.parse(localStorage.getItem(libraryKey)||'[]').filter(i=>validData(i.t))
+ cars=trainLength(+localStorage.airtimeCars);books=JSON.parse(localStorage.getItem(libraryKey)||'[]').filter(i=>validData(i.t))
  }catch{}
  if(typeof location!=='undefined'&&location.hash.startsWith('#ride=')){
  try{let item=unpack(location.hash.slice(6));if(!validData(item.t)||!route(item.t,false,true))throw Error()
@@ -210,8 +210,11 @@ function switchfire(type){
  special(9)
 
  // Use the actual coast speed to place the receiver.
- const approach=simulate(route(track),false,4,type==='toy',types[type])
- const speed=Math.round(approach.frames.at(-1).v*10)
+ const approach=route(track)
+ const takeoff=n=>simulate(approach,false,n,type==='toy',types[type]).frames.at(-1).v
+ // Extra rolling resistance makes the wooden jump sensitive to train length.
+ // Aim the showcase landing midway between its shortest and longest trains.
+ const speed=Math.round((type==='wood'?(takeoff(1)+takeoff(8))/2:takeoff(4))*10)
  track.push([4,0,0,'',14,0,speed])
  line(1)
  const [x,y,z]=route(track).at(-1).slice(0,3).map(v=>Math.round(v*2)/2)

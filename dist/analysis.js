@@ -35,6 +35,8 @@ function colorAt(i){
  return ['#217ad0','#00adad','#f6c23c','#ff8830','#df234e'][Math.min(4,Math.floor(v*5))]
 }
 function setView(n){
+ if(n===4&&view!==4){ride.cinemaAngle=angle;ride.cinemaPitch=pitch}
+ if(view===4&&n!==4){angle=ride.cinemaAngle;pitch=ride.cinemaPitch}
  stopCamera();view=n;seat=n===1||n===2||n===3
  $('#camera').hidden=seat||n===4
  $('#rideBtn').textContent=cameras[n]

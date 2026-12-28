@@ -101,7 +101,8 @@ function contactBetween(start,delay){
    }
    if(!crossing||!ride.crossings.some(m=>(f.s>=m-4&&f.s<=m+24)||(g.s>=m-4&&g.s<=m+24)))continue
    let a=atDistance(f.s),b=atDistance(g.s)
-   if(Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])>6)continue
+   // The noses may already be several cars beyond a crossing.
+   if(Math.hypot(a[0]-b[0],a[1]-b[1])>2*(cars-1)*spacing/4+.6)continue
    for(let i=0;i<cars;i++){
     let m=carPosition(f.s,i)
     if(m<0)continue
