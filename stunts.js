@@ -73,7 +73,7 @@ function previewStunt(id,size=1){
 }
 function stuntCards(){
  return ['M6 39L24 30M76 30L94 39M24 30Q50 -7 76 30','M5 9C25 9 18 39 50 39S75 9 95 9'].map((d,i)=>
- '<button onclick="previewStunt('+(14+2*i)+')"><svg aria-hidden="true" viewBox="0 0 100 50" stroke-linecap="round" fill="none"><path d="'+d+'" stroke="currentColor" stroke-width="5" '+(!i?'stroke-dasharray="17 5 2 5 2 5 2 5 2 5 2 5 2 5 2 5 2 5 20"':'')+'/><path d="'+['M6 39L24 30M76 30L94 39','M24 31q6 -6 13 0t13 0t13 0t13 0'][i]+'" stroke="'+(i?'#13bdeb':'#ff8848')+'" stroke-width="4"/></svg>'+elements[14+2*i]+'</button>').join('')
+ '<button onclick="previewStunt('+(14+2*i)+')"><svg aria-hidden="true" viewBox="0 0 100 50" stroke-linecap="round" fill="none"><path d="'+d+'" stroke="currentColor" stroke-width="5" '+(!i?'stroke-dasharray="17 5 2 5 2 5 2 5 2 5 2 5 2 5 2 5 2 5 20"':'')+'/><path d="'+['M6 39L24 30M76 30L94 39','M24 31q6 -6 13 0t13 0t13 0t13 0'][i]+'" stroke="'+(i?'#13bdeb':'#ff8848')+'" stroke-width="4"/></svg>'+elements[14+2*i]+'</button>')
 }
 
 // A test is a replayable timetable. Each departure reuses the same single
