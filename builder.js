@@ -52,18 +52,22 @@ function problem(d,g,b=bank){
 function valid(d,g){return !problem(d,g)}
 function refresh(historyStep=false){
  checks.clear();plan=null;selected=-1;points=route(track,backwards)
- tip=points.at(-1);lengths=[0]
+ tip=points.at(-1)
  if(historyStep&&!match(tip)&&!valid(turn,grade)){
   // Keep as many of the active controls as the restored endpoint permits.
   for(const [d,g,b] of [[0,grade,bank],[turn,0,bank],[0,0,bank],[0,0,0]]){
    if(!problem(d,g,b)){turn=d;grade=g;bank=b;break}
   }
  }
+ measurePath()
+ ui();layout()
+}
+function measurePath(){
+ lengths=[0]
  for(let i=1;i<points.length;i++){
  let p=points[i],q=points[i-1]
  lengths.push(lengths.at(-1)+4*Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2]))
  }
- ui();layout()
 }
 function commit(t){
  if(typeof validData==='function'&&!validData(t)){stop();say('Track limit reached · Save this design');return}
@@ -99,9 +103,9 @@ function add(d=turn,g=grade){
  turn=d;grade=g;commit([...track,buildSpec()])
  if(!valid(d,g))stop()
 }
-function setBank(n){if(problem(turn,grade,n)&&n!==0){say(problem(turn,grade,n));return}bank=n;ui();layout();focusTip()}
-function power(n){drive=units[n];$('#driveMenu').close();ui();layout()}
-function cancelPlan(){plan=null;ui();fit()}
+function setBank(n){if(!plan?.insert&&problem(turn,grade,n)&&n!==0){say(problem(turn,grade,n));return}bank=n;if(plan?.insert)return updateInsert();ui();layout();focusTip()}
+function power(n){drive=units[n];$('#driveMenu').close();if(plan?.insert)return updateInsert();ui();layout()}
+function cancelPlan(){if(plan?.insert)return endInsert(false);plan=null;ui();fit()}
 function acceptPlan(){
  const pieces=plan.pieces.map(p=>[...p.slice(0,4),p[4]||0,+backwards,...p.slice(6)])
  if(plan.element){
@@ -223,6 +227,7 @@ function stash(){
  }catch{}
 }
 function openMenu(){
+ if(plan?.insert)endInsert(false)
  syncMenu()
  let list=[]
  try{list=JSON.parse(localStorage.getItem('airtime.shelf')||'[]')}catch{}

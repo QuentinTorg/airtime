@@ -46,23 +46,29 @@ function icon(axis,v){
  let p=(i,m)=>[pts[i][0]+pts[i][2]*m,pts[i][1]+pts[i][3]*m].map(x=>x.toFixed(1)).join(',')
  return '<svg viewBox="0 0 56 34" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round"><path opacity=".66" stroke-width="1.7" d="'+[1,5,9,13,17,20].map(i=>'M'+p(i,-1.22)+'L'+p(i,1.22)).join('')+'"/><path stroke-width="2.4" d="'+[-1,1].map(m=>'M'+pts.map((_,i)=>p(i,m)).join('L')).join('')+'"/><circle cx="'+pts[0][0]+'" cy="'+pts[0][1]+'" r="3.3" fill="#ff783c" stroke="none"/></svg>'
 }
-function canPick(axis,v){return axis?valid(turn,v):valid(v,grade)}
+function canPick(axis,v){
+ if(plan?.insert){
+  const d=axis?turn:v,g=axis?v:grade,h=plan.anchor[4]
+  return !(Math.abs(h)===3||Math.abs(g)===3)||(!d&&h*g>=0)
+ }
+ return axis?valid(turn,v):valid(v,grade)}
 function pick(axis,v){
  if(!canPick(axis,v)){
- say(axis?problem(turn,v):problem(v,grade))
+ say(plan?.insert?'Straighten or level out first':axis?problem(turn,v):problem(v,grade))
  return
  }
  if(axis)grade=v;else turn=v
- hint.hidden=true;ui();layout();focusTip()
+ hint.hidden=true;if(plan?.insert)return updateInsert()
+ ui();layout();focusTip()
 }
 function levelStraight(){if(!problem(0,0,0)){turn=grade=bank=0;ui();layout();focusTip()}}
 function diff(p){let h=Math.round(4*(p[2]-points[0][2]));return h?Math.abs(h)+' m '+(h>0?'above':'below'):'Same height'}
 let buildGhost=null
 function ui(){
  $('nav').innerHTML=modes.map((n,i)=>'<button class="'+(mode==i?'active':'')+'" onclick="change('+i+')">'+n+'</button>').join('')
- tools.children[0].disabled=!past.length&&!track.length&&!plan;tools.children[1].disabled=!future.length
- let closed=match(tip),ok=!closed&&valid(turn,grade)
- buildGhost=plan?plan.path:mode!==2&&ok?pieceArc(tip,buildSpec()):null
+ tools.children[0].disabled=!past.length&&!track.length&&!plan;tools.children[1].disabled=!!plan?.insert||!future.length
+ let closed=match(tip),ok=!plan&&!closed&&valid(turn,grade)
+ buildGhost=plan?plan.path||null:mode!==2&&ok?pieceArc(tip,buildSpec()):null
  let end=buildGhost?.at(-1),done=end&&match(end)
  let row=axis=>'<div class=row role=group aria-label="'+(axis?'Slope':'Direction')+'">'+(axis?[-3,-2,-1,0,1,2,3]:[-2,-4,-3,0,3,4,2]).map(v=>{
  const rolling=axis&&followsSlope(plan?.element)
@@ -71,13 +77,20 @@ function ui(){
  if(mode==1&&!can&&!on&&v!==0)return ''
  return '<button class="piece '+(on?'active':'')+'" aria-pressed="'+on+'" '+(!can?'aria-disabled="true"':'')+' onclick="'+action+'">'+icon(axis,v)+pieceName(axis,v)+'</button>'
  }).join('')+'</div>'
+ let opts='<div class="row aux" role="group" aria-label="Bank angle">'+[-1,0,1].map(n=>'<button title="'+['Bank left','Unbank','Bank right'][n+1]+'" aria-pressed="'+(bank===n)+'" class="'+(bank===n?'active':'')+'" onclick="setBank('+n+')"><svg viewBox="0 0 40 20" aria-hidden="true"><g transform="rotate('+(n*27)+' 20 10)" stroke="currentColor" stroke-width="2.5"><path d="M6 11h28"/><circle cx="9" cy="8" r="2"/><circle cx="31" cy="8" r="2"/></g></svg></button>').join('')+'<button id=powerBtn class="'+(drive?'active':'')+'" onclick="openDrive()">'+(drive?drive[0].toUpperCase()+drive.slice(1):'Power')+' ▾</button></div>'
+ if(plan?.insert){
+  const label='Insert '+(plan.after?'after':'before')+' #'+(plan.index+1)
+  panel.innerHTML='<div class="split insertStatus"><b>'+label+'</b><small role=status class="'+(plan.warning?'warn':'')+'">'+plan.note+'</small></div>'+
+   row(0)+row(1)+opts+'<div class=row><button onclick="cancelPlan()">Cancel</button><button id=build '+(plan.candidate?'':'disabled')+' onclick="endInsert(true)">＋ Insert</button></div>'
+  direct.innerHTML=''
+  return
+ }
  let info=(backwards?'<button id=backStop onclick="flipEnd()">← Backward · Switch end</button>':'')+'<button id=height aria-expanded="'+guide+'" onclick="guide=!guide;ui();layout();focusTip()"><span><small>'+(backwards?'End':points[0][8]!=null?'Target':'Start')+'</small>'+Math.round(points[0][2]*4)+' m</span><span><small>Track end</small>'+Math.round(tip[2]*4)+' m</span><span><small>'+(closed?'Complete':mode==2?'Now':'After build')+'</small><b>'+(closed?'Joined':mode==2?diff(tip):ok?diff(end):'Blocked')+'</b></span>'+(guide?'−':'+')+'</button>'
  let dx=points[0][0]-tip[0],dy=points[0][1]-tip[1],a=tip[3]
  let forward=Math.round(dx*Math.cos(a)+dy*Math.sin(a)),side=Math.round(dy*Math.cos(a)-dx*Math.sin(a))
  function gap(n,pos,neg){return n?Math.abs(n)+(Math.abs(n)==1?' square ':' squares ')+(n>0?pos:neg):''}
  let offsets=[gap(forward,'ahead','behind'),gap(side,'right','left')].filter(Boolean).join(', ')
  if(guide)info+='<div id=guide>Target '+(offsets?'from the train · '+offsets:'on this grid point')+'<br>'+diff(tip)+' · '+(equal(Math.cos(a-points[0][3])-1)?'Heading aligned':'Needs '+['alignment','45° left','a left turn','135° left','two turns','135° right','a right turn','45° right'][(Math.round((a-points[0][3])*4/Math.PI)%8+8)%8])+(tip[4]?' · Level out':'')+'</div>'
- let opts='<div class="row aux" role="group" aria-label="Bank angle">'+[-1,0,1].map(n=>'<button title="'+['Bank left','Unbank','Bank right'][n+1]+'" aria-pressed="'+(bank===n)+'" class="'+(bank===n?'active':'')+'" onclick="setBank('+n+')"><svg viewBox="0 0 40 20" aria-hidden="true"><g transform="rotate('+(n*27)+' 20 10)" stroke="currentColor" stroke-width="2.5"><path d="M6 11h28"/><circle cx="9" cy="8" r="2"/><circle cx="31" cy="8" r="2"/></g></svg></button>').join('')+'<button id=powerBtn class="'+(drive?'active':'')+'" onclick="openDrive()">'+(drive?drive[0].toUpperCase()+drive.slice(1):'Power')+' ▾</button></div>'
  let actions='<div class=row id=actions><button id=runTest onclick="startRun()">▶ Test</button>'
  let place='<button id=build '+(!ok?'disabled':'')+' onpointerdown="repeat(event)" onclick="if(!held||!event.detail)add();held=false">'+(done?'Join station':'＋ Build')+'</button>'
  let assist='<button id=special onclick="catalog()"><svg aria-hidden="true" viewBox="0 0 24 22"><path d="M1 18h11C24 18 22 3 12 3S0 18 12 18h11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>Special</button><button id=last onclick="finish()">Finish</button>'
@@ -206,6 +219,15 @@ function draw(){
  const end=buildGhost||[tip]
  scene(false,10,selected<0?buildGhost:null)
  const marker=p=>projectPoint(kit()==='hanging'?offset(p,0,.64):p)
+ if(plan?.insert){
+  const [x,y]=marker(plan.marker)
+  if(plan.returnMarker){
+   const [u,v]=marker(plan.returnMarker)
+   dot(u,v,7,'white');dot(u,v,4,'#05857b')
+  }
+  dot(x,y,8,'white');dot(x,y,5,plan.candidate?'#ce197f':'#c13c20')
+  return
+ }
  let [sx,sy]=marker(points[0]),[tx,ty]=marker(tip)
  if(guide&&!match(tip)){
  c.setLineDash([6,5]);line([[sx,sy],projectPoint([tip[0],tip[1],points[0][2]]),[tx,ty]],dark?'#abfceb':'#153c55',2);c.setLineDash([])
