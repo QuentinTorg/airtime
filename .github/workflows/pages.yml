@@ -28,6 +28,8 @@ jobs:
           git worktree add --detach ../public-site FETCH_HEAD
           rsync -a --delete --exclude=.git --exclude=CNAME dist/ ../public-site/
           cd ../public-site
+          # Keep the public coaster URL stable while refreshing cached game assets.
+          sed -E -i "s@(src|href)=([[:alnum:]_-]+\.(js|css))>@\1=\x22\2?v=$GITHUB_SHA\x22>@g" index.html
           touch .nojekyll
           git add -A
           if ! git diff --cached --quiet; then
