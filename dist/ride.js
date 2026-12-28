@@ -21,6 +21,7 @@ function startRun(){
 }
 function play(){
  cancelAnimationFrame(playback);startSound();lastTick=performance.now()
+ if(xrActive)return
  function step(now){
  if(!ride||paused)return
  rideClock=Math.min(ride.seconds,rideClock+Math.max(0,(now-lastTick)/1000)*rate)

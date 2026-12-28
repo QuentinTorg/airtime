@@ -27,7 +27,7 @@ function rideFocal(){
  if(view===1||view===2)return Math.min(W*.55,H*.66)
  return Math.min(W*.82,H*.95)
 }
-function cameraFrame(s){
+function cameraFrame(s,tracked=false){
  let tail=(cars-1)*(profile().spacing),m=view===2?s-tail:s
  if(m<0&&simClosed)m+=lengths.at(-1)
  let flight=ride?.exit?rideClock-ride.starts[ride.focus]-ride.raw.seconds-(view===2?tail/ride.exit.v:0):-1
@@ -43,6 +43,7 @@ function cameraFrame(s){
   // the station origin, so extend its tangent instead of pinning all seats together.
   if(m<0&&flight<0&&!ride?.rearOverrun)p=V.add(p,f,m/4)
   const eye=kit()==='hanging'?V.add(V.add(p,u,.35),r,-.36):V.add(p,u,.88)
+  if(tracked)return {eye,f,r,u}
   let ahead=f
   if(flight<0&&m>=0){
    let target=m+3.5
@@ -55,11 +56,12 @@ function cameraFrame(s){
   return {eye,f:forward,r:right,u:V.cross(forward,right)}
  }
  let eye=V.add(p,u,.37)
+ if(tracked)return {eye,f,r,u}
  let forward=V.unit(V.add(f,u,kit()==='hanging'?-.035:-.14))
  return {eye,f:forward,r,u:V.cross(forward,r)}
 }
-function makeRenderer(){
- let surface=document.createElement('canvas'),gl=surface.getContext?.('webgl',{alpha:true,antialias:true,premultipliedAlpha:true})
+function makeRenderer(context=null){
+ let surface=document.createElement('canvas'),gl=context||surface.getContext?.('webgl',{alpha:true,antialias:true,premultipliedAlpha:true})
  if(!gl)return null
  function compile(type,code){
  let o=gl.createShader(type);gl.shaderSource(o,code);gl.compileShader(o)
@@ -67,12 +69,13 @@ function makeRenderer(){
  return o
  }
  let pg=gl.createProgram()
- gl.attachShader(pg,compile(gl.VERTEX_SHADER,`attribute vec3 p,col,origin,axisX,axisY,axisZ,plastic;uniform bool copies;uniform vec3 eye,f,r,u;uniform vec4 vars;uniform vec2 size;varying vec3 color;
+ gl.attachShader(pg,compile(gl.VERTEX_SHADER,`attribute vec3 p,col,origin,axisX,axisY,axisZ,plastic;uniform bool copies;uniform vec3 eye,f,r,u;uniform mat4 projection;uniform float meters;uniform vec4 vars;uniform vec2 size;varying vec3 color;
  void main(){
  vec3 d=(copies?origin+p.x*axisX+p.y*axisY+p.z*axisZ:p)-eye;
  float z=dot(d,f);
  vec2 xy=vec2(dot(d,r),dot(d,u));
- if(vars.w>0.5){
+ if(meters>0.)gl_Position=projection*vec4(vec3(xy,-z)*meters,1.);
+ else if(vars.w>0.5){
  gl_Position=vec4(xy*2.0*vars.x/size+vec2(0.,.1*z),z*1.0002-.07,z);
  }else{
  gl_Position=vec4((xy*vars.x+vars.yz)*2.0/size,-z/1500.,1.);
@@ -142,6 +145,12 @@ function makeRenderer(){
   x-=eye[0];y-=eye[1];z-=eye[2]
   let depth=f[0]*x+f[1]*y+f[2]*z
   if(depth+radius<.035)return false
+  const m=camera.projection
+  if(m){
+   // Conservative bounds for asymmetric headset frusta.
+   const within=(axis,k)=>Math.abs(axis[0]*x+axis[1]*y+axis[2]*z)<=k*depth+radius*Math.sqrt(1+k*k)
+   return within(r,(1+Math.abs(m[8]))/m[0])&&within(u,(1+Math.abs(m[9]))/m[5])
+  }
   let lens=rideFocal()
   let inside=(axis,k)=>Math.abs(axis[0]*x+axis[1]*y+axis[2]*z)<=k*depth+radius*Math.sqrt(1+k*k)
   return inside(r,W*.5/lens)&&inside(u,H*.55/lens)
@@ -370,16 +379,23 @@ function makeRenderer(){
  function upload(buffer){
  gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);return data.length/6
  }
- return function(first,s,ghost){
+ let dynamicCount,waterCount,waterBuffer=gl.createBuffer()
+ return function(first,s,ghost,xr=null){
  if(gl.isContextLost())return false
+ if(xr){
+  gl.useProgram(pg);gl.enableVertexAttribArray(pos);gl.enableVertexAttribArray(tint)
+  gl.uniform1f(uniform('meters'),xr.meters)
+  gl.uniformMatrix4fv(uniform('projection'),false,xr.camera.projection)
+ }else{
  if(surface.width!==cv.width||surface.height!==cv.height){surface.width=cv.width;surface.height=cv.height}
  gl.viewport(0,0,surface.width,surface.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+ }
  let sn=Math.sin(angle),cs=Math.cos(angle),sp=Math.sin(pitch),cp=Math.cos(pitch)
- let camera=first?cameraFrame(s):{eye:[0,0,0],r:[cs,-sn,0],u:[-sp*sn,-sp*cs,cp],f:[sn*cp,cs*cp,sp]}
+ let camera=xr?xr.camera:first?cameraFrame(s):{eye:[0,0,0],r:[cs,-sn,0],u:[-sp*sn,-sp*cs,cp],f:[sn*cp,cs*cp,sp]}
  for(let k of ['eye','r','u','f'])gl.uniform3fv(uniform(k),camera[k])
  gl.uniform2f(uniform('size'),W,H);gl.uniform4f(uniform('vars'),first?rideFocal():S,X-W/2,H/2-Y,+first)
  let detail=toy&&(!!inst||first||S>85)
- let changed=[kit(),night(),heat,selected,detail,first&&!toy].join()
+ let changed=[kit(),night(),heat,selected,detail,first&&(!toy||!!xr)].join()
  let rebuild=old!==points||key!==changed
  if(rebuild){for(let pattern of patterns.values())pattern.rows.length=0
  old=points;key=changed;pools=[];data=[];stock(points,false,detail)
@@ -391,12 +407,32 @@ function makeRenderer(){
    else quad(...ps,col)
   })
  }
+ if(xr){
+  if(first){
+   const {origin,scale,layers,boxes}=sceneryModel()
+   function polygon([face,color]){
+    const v=face.map(q=>V.add(origin,q,scale))
+    for(let i=2;i<v.length;i++)cap(v[0],v[i-1],v[i],color)
+   }
+   layers.forEach(polygon)
+   for(const b of boxes)b.faces.forEach(polygon)
+  }else{
+   const {center:[x,y],span}=xr.table,h=span*.62
+   quad([x-h,y-h,-.04],[x+h,y-h,-.04],[x+h,y+h,-.04],[x-h,y+h,-.04],'#55977e')
+   for(let i=-9;i<=9;i++){
+    const d=i*h/10,w=h*.001
+    quad([x+d-w,y-h,-.03],[x+d+w,y-h,-.03],[x+d+w,y+h,-.03],[x+d-w,y+h,-.03],'#71ad94')
+    quad([x-h,y+d-w,-.03],[x+h,y+d-w,-.03],[x+h,y+d+w,-.03],[x-h,y+d+w,-.03],'#71ad94')
+   }
+  }
+ }
  indexGeometry();count=upload(base)}
  if(first){
   bind(base)
   for(let chunk of chunks)if(inLens(camera,...chunk.center,chunk.radius))gl.drawArrays(gl.TRIANGLES,chunk.start,chunk.count)
  }else drawBuffer(base,count)
  drawSockets(rebuild,first?camera:null)
+ if(!xr?.second){
  data=[]
  previewPools=[]
  if(ghost){
@@ -480,17 +516,22 @@ function makeRenderer(){
    for(let k of [-1,1])box(q,0,w*k,w*.31,w*1.12,w*.08,w*.29,col)
   }else box(q,0,0,0,w,w*.62,w*.54,col)
  })
- drawBuffer(dynamic,upload(dynamic))
+ dynamicCount=upload(dynamic);waterCount=0
  if(pools.length||previewPools.length){
   // Blend after cars and rails with the opaque depth buffer still in place.
   data=[]
   for(let pool of [...pools,...previewPools])waterSurface(pool,ride?rideClock:0)
+  waterCount=upload(waterBuffer)
+ }
+ }
+ drawBuffer(dynamic,dynamicCount)
+ if(waterCount){
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
   gl.uniform1f(uniform('opacity'),.56)
-  drawBuffer(dynamic,upload(dynamic))
+  drawBuffer(waterBuffer,waterCount)
   gl.uniform1f(uniform('opacity'),1);gl.disable(gl.BLEND)
  }
- c.drawImage(surface,0,0,W,H);return true
+ if(!xr)c.drawImage(surface,0,0,W,H);return true
  }
 }
 let gpu

@@ -59,6 +59,14 @@ Open a layout below, then press **Test**. To keep an existing draft, use **☰ �
 
 **Stuck on the way home?** Finish searches for a short return. If it can't find one, level out near the station height, undo a tight turn and try again. You can test an unfinished track anytime.
 
+## Try VR (experimental)
+
+Open [Airtime](https://quentintorg.github.io/airtime/) in a headset browser with immersive WebXR support. Choose **☰ → Build in VR** for a tabletop, or **VR** during a test for a seat on the train.
+
+- Point and squeeze the trigger to select. Hold one grip to move the model, or both to rotate and scale it.
+- **Test** runs the train on the table. **Ride** puts you in front. Pull the trigger during a ride to pause, then choose **Table** to switch seats or return to editing.
+- The tabletop has the core build controls and a selection of special pieces. Exit VR for the full editor. Your edits stay in the same draft.
+
 ## Run locally
 
 From the repository root, with Python 3 installed, run
