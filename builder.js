@@ -109,9 +109,48 @@ function acceptPlan(){
   grade=plan.path.at(-1)[4]
   if(!followsSlope(plan.element))drive=''
  }
- commit(track.concat(pieces));fit()
+ commit((plan.prefix||track).concat(pieces));fit()
 }
 // Find a short level return. Check whole candidates against rail clearance before showing one.
+// Near the station a height change may need to start before the last turn.
+// Only offer to regrade plain, unpowered straights on the active end.
+function adjustApproach(){
+ const base=points[0],delta=base[2]-tip[2]
+ if(tip[4]||tip[5]||!delta||Math.hypot(base[0]-tip[0],base[1]-tip[1])>6)return false
+ const plain=p=>p&&!!p[5]===backwards&&!p[1]&&!p[2]&&!p[3]&&!p[4]
+ let end=track.length
+ while(end>0&&end>track.length-3&&plain(track[end-1])&&track[end-1][0])end--
+ const g=Math.sign(delta),count=Math.round(Math.abs(delta)*2)
+ if(!count||count>6||!equal(delta-g*count/2))return false
+ const start=end-count-1
+ if(start<0||track.slice(start,end).some(p=>!plain(p)||p[0]))return false
+ const prefix=track.slice(0,start),anchor=route(prefix,backwards).at(-1)
+ if(anchor[4]||anchor[5])return false
+ const revised=track.slice(start).map((p,i)=>i<count?[0,g,0,'',0,+backwards]:p)
+ // The approach now ends level. Look for a short turn and straight to join.
+ const level=route(prefix.concat(revised),backwards).at(-1)
+ for(const d of [0,-2,2,-4,4,-3,3]){
+  const path=revised.slice()
+  let p=level
+  if(d){path.push([d,0,0,'',0,+backwards]);p=pieceArc(p,path.at(-1)).at(-1)}
+  if(Math.cos(p[3]-base[3])<.999999)continue
+  for(let n=0;n<=6;n++){
+   if(match(p)){
+    const candidate=prefix.concat(path)
+    if(!validData(candidate))return false
+    const full=route(candidate,backwards,true)
+    if(!full)break
+    const preview=full.slice(full.findIndex(q=>q[8]===start))
+    const test=backwards?null:simulate(full,true,cars,toy,profile())
+    const fast=test?.frames.some(f=>f.s>lengths.at(-1)&&Math.abs(f.l)>2.5)
+    plan={prefix,anchor,pieces:path,path:preview,fast,notice:(g<0?'Lower':'Raise')+' approach '+Math.abs(delta*4)+' m'}
+    ui();fit();return true
+   }
+   path.push([0,0,0,'',0,+backwards]);p=pieceArc(p,path.at(-1)).at(-1)
+  }
+ }
+ return false
+}
 function finish(){
  let root=tip,lead=[],base=points[0]
  if(base[4]||base[5]){say('Level and unbank the other end first');return}
@@ -170,7 +209,7 @@ function finish(){
  }
  }
  for(let depth=0;depth<=(stride(root[3]-base[3])>1?4:3);depth++)if(search(root,[],0,depth))return
- say('No clear return · Try a turn or undo')
+ if(!adjustApproach())say('No clear return · Try a turn or undo')
 }
 
 function stash(){

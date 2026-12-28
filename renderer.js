@@ -392,7 +392,7 @@ function makeRenderer(){
  drawSockets(rebuild,first?camera:null)
  data=[]
  previewPools=[]
- if(ghost)stock([tip,...ghost],true)
+ if(ghost)stock([plan?.anchor||tip,...ghost],true)
  if(cars)vehicles(s,first,([p,f,r,u],train)=>{
  let q=(x,y,z)=>V.add(V.add(V.add(p,f,x),r,y),u,z)
  let paint=carPaint(train)

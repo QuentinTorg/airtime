@@ -274,7 +274,7 @@ function scene(first,s,ghost){
  }
  if(toy)toyRig(points,support)
  rails(points,false)
- if(ghost)rails([tip,...ghost],true)
+ if(ghost)rails([plan?.anchor||tip,...ghost],true)
  vehicles(s,first,([p,f,r,u],train)=>{
  let q=(x,y,z)=>cast(V.add(V.add(V.add(p,f,x),r,y),u,z))
  enqueue(cast(p),()=>{
