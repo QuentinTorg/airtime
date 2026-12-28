@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://airtime-track-lab-q72.quentin-torgerson.chatgpt.site/"><img src="docs/media/airtime.webp" width="360" alt="Airtime — Roller Coaster Sandbox"></a>
+  <a href="https://quentintorg.github.io/airtime/"><img src="docs/media/airtime.webp" width="360" alt="Airtime — Roller Coaster Sandbox"></a>
 </p>
 
 <p align="center">
@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="https://airtime-track-lab-q72.quentin-torgerson.chatgpt.site/"><strong>Play in your browser</strong></a> &nbsp; · &nbsp;
+  <a href="https://quentintorg.github.io/airtime/"><strong>Play in your browser</strong></a> &nbsp; · &nbsp;
   <a href="#your-first-ride-in-30-seconds">Your first ride</a> &nbsp; · &nbsp;
   <a href="#pick-a-coaster">Try a showcase coaster</a>
 </p>
@@ -66,7 +66,7 @@ Open [localhost:8000](http://localhost:8000/). The game runs directly from stati
 
 [Development notes and tests](docs/development.md)
 
-[pine]: https://airtime-track-lab-q72.quentin-torgerson.chatgpt.site/#ride=2.04.BQB1AQBwBQAgAQA-AgA_BQAl.Pine%20Run
-[switchfire]: https://airtime-track-lab-q72.quentin-torgerson.chatgpt.site/#ride=2.04.AQB1AQB6DR1WAQB6AQB1AQBwARxyCQAgARyBAgAlAQFSARx4AQAgARx7AQAlARx7AT_vARx7ARyBAULjARyBAQAlAQA-AhzBAQAlARxyAwAgARyBAwAlARx7AQhaARx4ARx7AQmGARyBAgAlAQFQAQAlAQOqAgAlAQA-AhzBAQAlAQJ8AQA-ARy4AgAgAQAlAQA-ARzBAQAlAQqyAYE7BwAlAQAMAhw7AgAlAQAMARw7AgAlAe5IBwAlAgAgAQAlAQAMARw7AQAlAQOqAQAMARw7AQAlAQAMARw7AQAlAQAMARwyAQAlAQAMARw7AQAlAe5KAQAMARw7AwAlAQAMARw7AQAlAwEG.Switchfire
-[afterburn]: https://airtime-track-lab-q72.quentin-torgerson.chatgpt.site/#ride=2.04.AQB1FAB6AQB1AQBwAQAHAhwyAQAgBgAlAQFQARxyAQAgARyBAQAlARyBAT_vARyBARx7AULjARx7AQAlAQAMAhw7AQAlARx4AwAgARx7AwAlARyBAQhaARxyARyBAQmGARx7AgAlAQFSAQAlAQOqAgAlAQAMAhw7AQAlAQJ8AQAMARwyAgAgAQAlAQAMARw7AQAlAQqyAQAMAhw7ARwyAxw7AQAlAYK3DwAlAQAMAhw7AgAlAQAMARw7AgAlAe5IBgAlAQAgAQAlAQAMARw7AQAlAQOqAQAMARw7AQAlAQAMARw7AQAlAQAMARwyAQAlAQAMARw7AQAlAe5KAQAMARw7AgAlAQAMARw7AQAlAwEG.Afterburn
-[tower]: https://airtime-track-lab-q72.quentin-torgerson.chatgpt.site/#ride=3.14b.BgB6BQBwAgAnBQAbAgAgAQAlAQFQBwEGAQAnAQAlAQAnBAAl.Tower%20Run
+[pine]: https://quentintorg.github.io/airtime/#ride=2.04.BQB1AQBwBQAgAQA-AgA_BQAl.Pine%20Run
+[switchfire]: https://quentintorg.github.io/airtime/#ride=2.04.AQB1AQB6DR1WAQB6AQB1AQBwARxyCQAgARyBAgAlAQFSARx4AQAgARx7AQAlARx7AT_vARx7ARyBAULjARyBAQAlAQA-AhzBAQAlARxyAwAgARyBAwAlARx7AQhaARx4ARx7AQmGARyBAgAlAQFQAQAlAQOqAgAlAQA-AhzBAQAlAQJ8AQA-ARy4AgAgAQAlAQA-ARzBAQAlAQqyAYE7BwAlAQAMAhw7AgAlAQAMARw7AgAlAe5IBwAlAgAgAQAlAQAMARw7AQAlAQOqAQAMARw7AQAlAQAMARw7AQAlAQAMARwyAQAlAQAMARw7AQAlAe5KAQAMARw7AwAlAQAMARw7AQAlAwEG.Switchfire
+[afterburn]: https://quentintorg.github.io/airtime/#ride=2.04.AQB1FAB6AQB1AQBwAQAHAhwyAQAgBgAlAQFQARxyAQAgARyBAQAlARyBAT_vARyBARx7AULjARx7AQAlAQAMAhw7AQAlARx4AwAgARx7AwAlARyBAQhaARxyARyBAQmGARx7AgAlAQFSAQAlAQOqAgAlAQAMAhw7AQAlAQJ8AQAMARwyAgAgAQAlAQAMARw7AQAlAQqyAQAMAhw7ARwyAxw7AQAlAYK3DwAlAQAMAhw7AgAlAQAMARw7AgAlAe5IBgAlAQAgAQAlAQAMARw7AQAlAQOqAQAMARw7AQAlAQAMARw7AQAlAQAMARwyAQAlAQAMARw7AQAlAe5KAQAMARw7AgAlAQAMARw7AQAlAwEG.Afterburn
+[tower]: https://quentintorg.github.io/airtime/#ride=3.14b.BgB6BQBwAgAnBQAbAgAgAQAlAQFQBwEGAQAnAQAlAQAnBAAl.Tower%20Run
