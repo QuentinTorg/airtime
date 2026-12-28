@@ -6,28 +6,36 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
-  id-token: write
 
 concurrency:
-  group: github-pages
+  group: airtime-publish
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  publish:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v6
         with:
-          persist-credentials: false
-      - run: test -s dist/index.html
-      - uses: actions/upload-pages-artifact@v4
-        with:
-          path: dist
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          ref: main
+      - name: Sync the static site to the configured Pages branch
+        run: |
+          test -s dist/index.html
+          git fetch origin gh-pages
+          git worktree add --detach ../public-site FETCH_HEAD
+          rsync -a --delete --exclude=.git --exclude=CNAME dist/ ../public-site/
+          cd ../public-site
+          touch .nojekyll
+          git add -A
+          if ! git diff --cached --quiet; then
+            git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Publish $GITHUB_SHA"
+            git push origin HEAD:refs/heads/gh-pages
+          fi
+      # GITHUB_TOKEN pushes do not trigger a Pages build by themselves.
+      - name: Request a Pages build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
