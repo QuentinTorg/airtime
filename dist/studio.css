@@ -134,3 +134,14 @@ dialog#menu{padding-top:0;scroll-padding-top:84px}
 #nameDialog input{font-size:16px;margin:14px 0}
 #nameError:not(:empty){color:#bd501b;margin-bottom:10px}
 .dark #nameError:not(:empty),.dark #fileMsg{color:#ffbea0}
+
+.trackIcon{display:block;max-width:100%;pointer-events:none}
+.trackIcon .rail0{stroke:#809399;stroke-width:1.65}
+.trackIcon .rail1{stroke:#163f56;stroke-width:2.65}
+.trackIcon .rail2{stroke:#f06426;stroke-width:2.65}
+.dark .trackIcon .rail1,button.active .trackIcon .rail1{stroke:#83ddfa}
+.dark .trackIcon .rail2,button.active .trackIcon .rail2{stroke:#ff995f}
+.dark button.active .trackIcon .rail1{stroke:#163f56}
+.dark button.active .trackIcon .rail2{stroke:#bb3d10}
+.twistOptions button{font-size:12px;min-width:0;gap:2px;line-height:1.15}
+.twistOptions svg{width:42%;height:38px;flex:none}

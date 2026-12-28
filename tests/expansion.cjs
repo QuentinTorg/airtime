@@ -18,14 +18,24 @@ for(let side of [-1,1]){
   }
   near(a[2],16+(Math.abs(g)===3?2:3)*g)
   near(a[4],g)
+  for(const yaw of [0,Math.PI/4]){
+   let prev=[0,0,16,yaw,g,0,'',gradeAngle(g,stride(yaw))]
+   const hill=specialArc(prev,9,side)
+   for(const pt of hill){
+    for(let j=0;j<3;j++)assert.ok(V.dot(basis(prev)[j],basis(pt)[j])>.98)
+    prev=pt
+   }
+   near(prev[2],16+(Math.abs(g)===3?Math.sign(g)*7:3.5*g))
+   near(prev[4],g);near(prev[5],0);near(prev[7],gradeAngle(g,stride(yaw)))
+  }
  }
- for(let id of [12,13]){
+ for(let id of [7,8,12,13]){
   let a=[0,0,8,0,0,0,''],arc=specialArc(a,id,side)
   for(let b of arc){
    for(let j=0;j<3;j++)assert.ok(V.dot(basis(a)[j],basis(b)[j])>.98)
    a=b
   }
-  near(a[2],id===12?12:4);near(Math.cos(a[3]),-1)
+  near(a[2],id===12||id===7?12:4);near(Math.cos(a[3]),-1)
  }
  let p=[0,0,14,0,-1,0,'']
  near(extend(p,4*side,-1).at(-1)[2],11.5)

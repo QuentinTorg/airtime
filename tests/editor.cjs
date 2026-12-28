@@ -51,3 +51,21 @@ assert.ok(run('activeId===firstId&&books.length===2&&$("#nameDialog").open&&$("#
 run('localStorage.setItem=write;$("#nameDialog").close();const location={origin:"https://example.org",pathname:"/airtime/",hash:""};shareDesign()')
 assert.ok(run('!$("#linkField").hidden&&unpack($("#linkField").value.split("#ride=")[1]).name==="Dive"'))
 console.log('Sticky previews, roll angles, save, rename, save as, open and copy link passed')
+
+run('menu.close();reset(true);for(let i=0;i<9;i++)add(0,1);add(0,0);catalog()')
+assert.ok(run('$("#elementList").innerHTML.includes("rail1")&&$("#elementList").innerHTML.includes("rail2")'))
+for(const [curve,straight] of [[12,7],[13,8]]){
+ run(`previewElement(${straight},-1)`)
+ assert.ok(run('panel.innerHTML.includes("Twist during")'))
+ run('document.querySelectorAll("button").find(b=>b.textContent==="Twist during").click()')
+ assert.equal(run('plan.element'),curve)
+ assert.ok(run('plan.sign===-1&&Math.abs(Math.abs(plan.path[47][5])-Math.PI/2)<1e-6'))
+ run('acceptPlan()')
+ assert.ok(run(`unpack(pack()).t.at(-1)[4]===${curve}&&route(unpack(pack()).t,false,true)`))
+ run('undo()')
+}
+run('add(0,-1);previewElement(9,-1)')
+assert.ok(run('plan.slope===-1&&plan.pieces.length===1'))
+run('acceptPlan()')
+assert.ok(run('route(unpack(pack()).t,false,true).at(-1)[4]===-1&&grade===-1'))
+console.log('Twist timing, mirrored half loops and sloping zero-G rolls passed')
