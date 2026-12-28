@@ -44,6 +44,7 @@ Open a layout below, then press **Test**. To keep an existing draft, use **☰ �
 - **Start fresh.** Choose **☰ → New**. Pick steel, wooden, single rail, inverted or toy. Use **Power** to add a chain lift to your first climb.
 - **Extend a hill.** Tap a track piece and choose **Insert before** or **Insert after**. Preview the new shape, then tap **Insert**. Undo restores the whole layout.
 - **Push your luck.** Add a jump from **Special** and adjust the landing with **+** and **−**. Change the approach speed and you might miss the catch.
+- **Split the track.** Choose **Special → Switch** for two lanes that rejoin. In [Split Decision](https://quentintorg.github.io/airtime/#ride=2.04.AgC7Ae5QAgAmEwAlAgAm.Split%20Decision), tap **Test** and **＋ Train** to watch the switch alternate. [Return Ticket](https://quentintorg.github.io/airtime/#ride=2.04.AgC7Ae5QARyZ.Return%20Ticket) takes the other lane on the way back.
 - **Ride a shuttle.** [Boomerang](https://quentintorg.github.io/airtime/#ride=2.04.CAC7ARyZAUXx.Boomerang) jumps straight up and lands tail-first. Use **Build backward** to add a second spike behind the station.
 - **Race your own train.** Cross two level straights at a right angle, start a test and tap **+ Train**. Timing matters.
 - **Send a ride.** Choose **☰ → Copy link**. The link holds the whole design. Friends can ride it and build their own version without an account.

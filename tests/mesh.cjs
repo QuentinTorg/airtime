@@ -79,3 +79,15 @@ gpuTest(false,10)
 `,ctx)
 assert.ok(uploads.at(-1)>0)
 console.log('Overhead rails and hanging car meshes passed')
+vm.runInContext(`
+cars=0
+for(const name of ['steel','hanging','wood','toy','single']){
+ useType(name)
+ points=route([[3,0,0,'',17,0]])
+ const lane=extraRails(points)[0]
+ if(!steelPost(lane,lane[16]))throw Error('unsupported switch')
+ gpuTest(false,0)
+ gpuTest(true,0)
+}
+`,ctx)
+console.log('Both switch meshes for all train types passed')

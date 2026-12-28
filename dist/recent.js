@@ -16,7 +16,7 @@ function drawRecent(canvas,item){
  for(const yaw of [.39,-.39,1.18,-1.18]){
   let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity
   const a=Math.cos(yaw),b=Math.sin(yaw)
-  for(const [x,y,z] of path){
+  for(const [x,y,z] of allRails(path)){
    const u=x*a-y*b,v=(x*b+y*a)*.44
    x0=Math.min(x0,u);x1=Math.max(x1,u)
    y0=Math.min(y0,v-.9*z);y1=Math.max(y1,v)
@@ -32,7 +32,9 @@ function drawRecent(canvas,item){
  const pts=[]
  let prev=-100
  c.beginPath()
- for(const point of path){
+ for(const segment of [path,...extraRails(path)]){
+ pts.push(null)
+ for(const point of segment){
   const [x,y,z]=point,kind=point[10]
   if(kind==='air'){pts.push(null);continue}
   const u=w/2+(x*a-y*b-cx)*scale,v=h/2+((x*b+y*a)*.44-cy)*scale,t=v-.9*z*scale
@@ -41,6 +43,7 @@ function drawRecent(canvas,item){
   }
   const last=pts.at(-1)
   if(!last||Math.abs(last[0]-u)+Math.abs(last[1]-t)>.7)pts.push([u,t])
+ }
  }
  stroke('#2b465a99',2)
  c.beginPath()

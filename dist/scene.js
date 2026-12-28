@@ -38,9 +38,10 @@ function lakeCenter(path,i){
 function clearTrees(path){
  if(previousPath===path)return trees
  previousPath=path
+ const rails=allRails(path)
  const lakes=path.filter((p,i)=>lakeCenter(path,i))
  trees=forest.filter(([x,y,,h])=>!lakes.some(p=>Math.hypot(x-p[0],y-p[1])<4.1+h*.3)&&
-  !path.some(p=>(x-p[0])**2+(y-p[1])**2<(1.48+h*.29)**2))
+  !rails.some(p=>(x-p[0])**2+(y-p[1])**2<(1.48+h*.29)**2))
  return trees
 }
 // Faceted evergreens in track coordinates, including the undersides seen from below.
@@ -223,7 +224,7 @@ function scene(first,s,ghost){
  let driveColor={lift:'#ffd243',brake:'#e24752',launch:'#17bff6'}[p[6]]
  if(!prev)continue
  enqueue(mid,()=>{
- let tone=p[8]===selected?'#e838a3':colorAt(i),col=preview?'#087b86':tone||(toy?'#1d64ab':'#ab341c'),highlight=preview?'#94fff0':tone||(toy?'#21608c':'#ff843d')
+ let tone=p[8]===selected?'#e838a3':p[10]==='switch'&&!heat?(p.alt?'#f49122':'#048b9b'):colorAt((arr.offset||0)+i),col=preview?'#087b86':tone||(toy?'#1d64ab':'#ab341c'),highlight=preview?'#94fff0':tone||(toy?'#21608c':'#ff843d')
  if(p[10]==='water'&&!tone){col='#137b90';highlight='#69cbd1'}
  if(p[6]==='station'&&!preview){
  for(let side of [-1,1]){let q=arr[i-1]
@@ -275,7 +276,16 @@ function scene(first,s,ghost){
  }
  if(toy)toyRig(points,support)
  rails(points,false)
- if(ghost)rails([plan?.anchor||tip,...ghost],true)
+ for(const lane of extraRails(points)){
+  if(toy)toyRig(lane,support)
+  else (wood?timberRig:hanging?hangingRig:bridgeRig)(lane,support)
+  rails(lane,false)
+ }
+ if(ghost){
+  const preview=[plan?.anchor||tip,...ghost]
+  rails(preview,true)
+  for(const lane of extraRails(preview))rails(lane,true)
+ }
  vehicles(s,first,([p,f,r,u],train)=>{
  let q=(x,y,z)=>cast(V.add(V.add(V.add(p,f,x),r,y),u,z))
  enqueue(cast(p),()=>{

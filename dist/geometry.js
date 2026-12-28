@@ -92,6 +92,15 @@ function markCrossings(path){
  }
 }
 function obstruction(existingPoints,nextPoints){
+ // Check all combinations independently to preserve distance along each lane.
+ const old=existingPoints.some(p=>p.alt),fresh=nextPoints.some(p=>p.alt)
+ const reason=checkLane(existingPoints,nextPoints)
+ if(reason||!old&&!fresh)return reason
+ const other=ps=>ps.map(p=>p.alt||p)
+ const prev=old?other(existingPoints):existingPoints
+ return (old&&checkLane(prev,nextPoints))||(fresh&&(checkLane(existingPoints,other(nextPoints))||checkLane(prev,other(nextPoints))))||''
+}
+function checkLane(existingPoints,nextPoints){
  if(!existingPoints.length||!nextPoints.length)return ''
  const tip=existingPoints[existingPoints.length-1], end=nextPoints[nextPoints.length-1]
  if(nextPoints.some(p=>p[2]<.24)||end[2]<.24+(end[4]===-3?2:Math.max(0,-end[4]/4)))return 'Too low to level out safely.'
@@ -119,4 +128,29 @@ function obstruction(existingPoints,nextPoints){
   }
  }
  return ''
+}
+
+// Group the second rails separately so no renderer draws a chord between forks.
+const laneCache=new WeakMap()
+function extraRails(path){
+ if(laneCache.has(path))return laneCache.get(path)
+ const lanes=[]
+ for(let i=0;i<path.length;i++){
+  const p=path[i]
+  if(!p.alt)continue
+  const lane=[]
+  if(!p[9]&&i)lane.push(path[i-1].slice())
+  do{lane.push(path[i++].alt)}while(path[i]?.alt&&path[i][8]===p[8])
+  if(p[9]&&path[i])lane.push(path[i].slice())
+  lane.layout=path
+  lane.offset=i-lane.length+(p[9]?1:0)
+  lanes.push(lane)
+  i--
+ }
+ laneCache.set(path,lanes)
+ return lanes
+}
+function allRails(path){
+ const extra=extraRails(path)
+ return extra.length?path.concat(...extra):path
 }

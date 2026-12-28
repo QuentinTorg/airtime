@@ -3,9 +3,10 @@
 // complete support segment against the car body, seat and wheel envelope.
 const clearanceCache=new WeakMap(),rigCache=new WeakMap()
 function supportClearance(path){
+ if(path.layout)path=path.layout
  if(clearanceCache.has(path))return clearanceCache.get(path)
  const cells=new Map()
- for(let p of path){
+ for(let p of allRails(path)){
   let key=Math.floor(p[0])*65536+Math.floor(p[1])
   if(!cells.has(key))cells.set(key,[])
   cells.get(key).push([p,...basis(p)])

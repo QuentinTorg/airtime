@@ -5,8 +5,9 @@ function validData(t){
  let previous=[0,0],count=0
  for(let p of t){
   if(!Array.isArray(p))return false
+  if(p[4]===17&&(![1,2,3].includes(p[0])||p[1]||p[2]||p[3]||p.length>6))return false
   const side=p[5]?1:0
-  count+=p[4]?144:p[0]?48:Math.abs(p[1])===3||Math.abs(previous[side])===3?32:8
+  count+=p[4]===17?224:p[4]?144:p[0]?48:Math.abs(p[1])===3||Math.abs(previous[side])===3?32:8
   previous[side]=followsSlope(p[4])?previous[side]:p[1]
  }
  if(count>16000)return false
@@ -118,6 +119,7 @@ function pack(){
  let w=(d+2)+5*(g+2+5*(b+1+3*(units.indexOf(p)+4*(id+12*r))))
  if(Math.abs(d)>2||Math.abs(g)>2||id>=12)w=7200+d+4+9*(g+3+7*(b+1+3*(units.indexOf(p)+4*(id+14*r))))
  if(id===14)w=30000+speed*20+d-1
+ if(id===17)w=61004+2*(d-1)+r
  if(id===15||id===16)w=61000+(id-15)*2+r
  if(data.length&&data.at(-2)===(w>>8)&&data.at(-1)===(w&255)&&data.at(-3)<255)data[data.length-3]++
  else data.push(1,w>>8,w&255)
@@ -138,6 +140,7 @@ function unpack(code){
  if(special){
   if(w<61000)custom=[1+w%20,0,0,'',14,0,Math.floor((w-30000)/20)]
   else if(w<61004)custom=[1,0,0,'',15+Math.floor((w-61000)/2),w%2,0]
+  else if(w<61010)custom=[1+Math.floor((w-61004)/2),0,0,'',17,w%2]
   else throw Error()
   w=0
  }
@@ -189,7 +192,7 @@ function initDesign(){
 }
 function inspectAt(x,y){
  let dist=25,index=-1
- for(let p of points){
+ for(let p of allRails(points)){
  let [u,v]=projectPoint(kit()==='hanging'?offset(p,0,.64):p),d=Math.hypot(x-u,y-v)
  if(d<dist&&p[8]!=null){index=p[8];dist=d}
  }
@@ -198,6 +201,8 @@ function inspectAt(x,y){
 }
 function inspectPiece(index){
  selected=index;let piece=track[index]
+ $('#switchEdit').hidden=piece[4]!==17
+ if(piece[4]===17)$('#switchStyle').value=piece[0]
  $('#jumpTune').hidden=piece[4]!==14
  $('#powerLabel').hidden=piece[4]>=14
  if(piece[4]===14)setupGap(index)
@@ -292,6 +297,7 @@ function changePiece(kind){
  else if(kind==='remove')t.splice(selected,1)
  else{
  if(!s[4]){s[0]=+$('#newTurn').value;s[1]=+$('#newSlope').value;s[2]=+$('#newBank').value}
+ if(s[4]===17)s[0]=+$('#switchStyle').value
  if(s[4]===14){
   if(!gapSpeed){$('#editHint').textContent='Check the approach speed first';return}
   s[0]=Number($('#gapSlider').value);s[6]=gapSpeed

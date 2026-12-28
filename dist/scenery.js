@@ -89,7 +89,7 @@ function rideBackdrop(camera,focal){
 }
 function buildScenery(){
  let lo=[Infinity,Infinity,0],hi=[-Infinity,-Infinity,0]
- for(let p of points)for(let j=0;j<3;j++){lo[j]=Math.min(lo[j],p[j]);hi[j]=Math.max(hi[j],p[j])}
+ for(let p of points.some(p=>p.alt)?allRails(points):points)for(let j=0;j<3;j++){lo[j]=Math.min(lo[j],p[j]);hi[j]=Math.max(hi[j],p[j])}
  let origin=lo.map((x,i)=>(hi[i]+x)/2);origin[2]=0
  let scale=Math.max(1,(hi[0]-lo[0])/26,(hi[1]-lo[1])/26,(hi[2]+2)/14)
  let layers=[],boxes=[],dark=night(),sun=light==='dusk'

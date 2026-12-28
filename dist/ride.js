@@ -53,11 +53,11 @@ function cinemaFrame(){
  const f=frameAt(elapsed),span=(cars-1)*profile().spacing
  let u=0,v=0
  for(let i=0;i<cars;i++){
-  const p=atDistance(carPosition(f.s,i))
+  const p=pointFrame(carPosition(f.s,i))[0]
   const [px,py]=proj(p)
   u+=px;v+=py
  }
- const ahead=proj(atDistance(Math.min(ride.raw.length,f.s+Math.max(-5,Math.min(5,f.v*.24)))))
+ const ahead=proj(pointFrame(Math.min(ride.raw.length,f.s+Math.max(-5,Math.min(5,f.v*.24))))[0])
  u=.86*u/cars+.14*ahead[0]
  v=.86*v/cars+.14*ahead[1]-.22
  const height=Math.max(90,H-178),size=Math.min(A-30,height)
@@ -80,6 +80,10 @@ function showFrame(){
  if(end)paused=true
  if(paused)stopSound()
  let tag=$('#powerReadout'),drive=({water:'Splash!',air:'Airborne',brake:'Brakes',lift:'Lift',launch:'Launch'})[f.drive]
+ if(ride.passes.length){
+  const p=points[indexAt(f.s)]
+  if(p.alt)drive=laneAt(p,ride.focus,rideClock)===p?'Switch · A':'Switch · B'
+ }
  if(ride.crashes.some(event=>rideClock>=event.t&&rideClock<event.t+1.3))drive='Collision'
  tag.hidden=!drive||end;tag.textContent=drive||''
  $('#readout').textContent=(f.v<0?'↶ ':'')+Math.round(Math.abs(f.v)*3.6)+' km/h   ·   '+f.g.toFixed(1)+' G   ·   '+rideClock.toFixed(1)+' s'
