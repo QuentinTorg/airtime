@@ -6,7 +6,7 @@ for(let name of ['geometry','builder','physics','ride','stunts','elements','desi
 }
 vm.runInContext(`
 let track=[],past=[],future=[],points,tip,grade=0,turn=0,guide=false
-let $=()=>({value:'Stunts',close(){}}),localStorage={setItem(){}}
+let $=()=>({close(){}}),localStorage={setItem(){}}
 function ui(){} function layout(){} function fit(){} function focusTip(){} function stop(){} function say(){}
 function check(){
  let saved=unpack(pack()).t
@@ -41,8 +41,9 @@ let debris=0;vehicles(0,false,()=>{},()=>debris++);assert.ok(debris>=12)
 ride=null;reset(true)
 for(let i=0;i<4;i++)add(0,0)
 add(2,0);add(2,0);add(0,0);add(0,0);add(2,0)
-assert.ok(!valid(0,0))
-previewStunt(15);assert.ok(plan);acceptPlan();check()
+assert.ok(valid(0,0))
+add(0,0);add(0,0);check()
+assert.ok(points.some(p=>p[10]==='cross'))
 cars=1;prep()
 let crossing=ride.frames.filter(f=>{let a=atDistance(f.s);return Math.hypot(a[0]+4,a[1]+3)<.05})
 assert.ok(crossing.length>1)
@@ -78,7 +79,7 @@ rideClock=ride.raw.seconds+ride.exit.fall+.7
 parts.clear();vehicles(0,false,()=>{},(p,w,c,a,part)=>parts.add(part))
 assert.ok(parts.has('wheel')&&parts.has('seat'))
 rideClock=ride.seconds;vehicles(0,false,()=>assert.fail('car'),()=>assert.fail('debris'))
-assert.equal(pack(),'2.02.CQC7AQDAAYf8AQAlAe5KCQEGAhyCAgAlARyCAgAlAe5IAgC7AgDAAQDF.Stunts')
+designName='Stunts';assert.equal(pack(),'2.02.CQC7AQDAAYf8AQAlAe5KCQEGAhyCAgAlARyCAgAlAe5IAgC7AgDAAQDF.Stunts')
 ride.starts.push(11.5);timetable()
 assert.ok(Math.abs(ride.hit-20.33)<.04)
 showFrame=()=>{}

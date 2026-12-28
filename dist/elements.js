@@ -51,7 +51,16 @@ function tiltedScrew(p,mirror,power){
   return [p[0]+x*Math.cos(a)-y*Math.sin(a),p[1]+x*Math.sin(a)+y*Math.cos(a),p[2]+z,a+yaw,p[4],bank,power,tilt]
  })
 }
+function followsSlope(id){return id===2||id===3}
 function specialArc(p,id,mirror=1,power=''){
+ if(id===3&&p[4]){
+  const [,,,a,g]=p,step=stride(a),vertical=Math.abs(g)===3
+  const span=vertical?0:5*step,rise=vertical?5*Math.sign(g):2.5*g
+  return Array.from({length:96},(_,i)=>{
+   const t=(i+1)/96,bank=i===95?0:mirror*shape(3,t)[3]
+   return [p[0]+span*t*Math.cos(a),p[1]+span*t*Math.sin(a),p[2]+rise*t,a,g,bank,power,gradeAngle(g,step)]
+  })
+ }
  if(id===2&&p[4])return tiltedScrew(p,mirror,power)
  let arc=[],a=p[3],n=id===4||id===5?144:96
  const initial=shape(id,0)
@@ -87,7 +96,7 @@ function route(t,reverse=false,check=false){
   let spec=t[i],branch=ends[k],last=branch.at(-1)
   if(spec[4]===14){
    if(k||last[4]===3&&spec[6]/10<=spec[0]*.16*9.81)return null
-  }else if(spec[4]&&(last[4]&&spec[4]!==2||last[5]))return null
+  }else if(spec[4]&&(last[4]&&!followsSlope(spec[4])||last[5]))return null
   if(spec[4]===16&&last[2]>1.5)return null
   if(!spec[4]&&(Math.abs(last[4])===3||Math.abs(spec[1])===3)&&(spec[0]||last[4]*spec[1]<0))return null
   let arc=pieceArc(last,spec)
@@ -107,13 +116,17 @@ function route(t,reverse=false,check=false){
    }
   }
  }
+ markCrossings(path)
  return path
 }
-function previewElement(id,sign=1){
+function previewElement(id,sign=1,slope=plan?.element===id?plan.slope:tip[4]){
  if(id>=14)return previewStunt(id,sign)
  let extra=[],specs=[],p=tip
- if(p[4]&&id!==2||p[5]){
-  let g=id===2?p[4]:0
+ const g=followsSlope(id)?slope:0
+ if(p[4]!==g||p[5]){
+  if((Math.abs(p[4])===3||Math.abs(g)===3)&&p[4]*g<0){
+   extra.push(...extend(p,0,0));p=extra.at(-1);specs.push([0,0,0,''])
+  }
   let arc=extend(p,0,g);extra.push(...arc);p=arc.at(-1);specs.push([0,g,0,''])
  }
  let arc=specialArc(p,id,sign,drive)
@@ -121,12 +134,12 @@ function previewElement(id,sign=1){
  let reason=obstruction(points,extra)
  if(reason){if(plan){say(reason);return}$('#elementHint').textContent=extra.some(p=>p[2]<.24)?'Climb higher first':reason;return}
  $('#elementDialog').close()
- plan={pieces:specs,path:extra,element:id,sign};ui();fit()
+ plan={pieces:specs,path:extra,element:id,sign,slope:g};ui();fit()
 }
 function catalog(){
  let html=stuntCards()
  for(let i of [1,12,13,2,3,9,7,8]){
- let path=specialArc([0,0,0,0,i===2?tip[4]:0,0,''],i)
+ let path=specialArc([0,0,0,0,followsSlope(i)?tip[4]:0,0,''],i)
  let pts=[[0,0],...path.map(p=>[p[0]-.36*p[1],.2*p[0]+.44*p[1]-p[2]])]
  let xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),l=Math.min(...xs),r=Math.max(...xs),u=Math.min(...ys),v=Math.max(...ys),s=Math.min(80/(r-l),40/(v-u))
  let xy=pts.map(([x,y])=>[50+(x-(l+r)/2)*s,25+(y-(u+v)/2)*s])

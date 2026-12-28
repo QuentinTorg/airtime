@@ -109,11 +109,13 @@ dialog .row button{float:none}
 <button onclick="power(2)"><i style="background:#17bff6"></i>Launch</button>
 <button onclick="power(3)"><i style="background:#e24752"></i>Brake</button></dialog>
 <dialog id=elementDialog><button onclick="document.querySelector('#elementDialog').close()">Done</button><h2>Special track</h2><div id=elementHint role=status></div><div id=elementList></div></dialog>
-<dialog id=files><button onclick="files.close()">Done</button><h2>My coasters</h2>
-<input id=coasterName aria-label="Coaster name" maxlength=50 placeholder="Name your coaster">
-<div class=row><button class=primary onclick="pinDesign()">Save copy</button><button onclick="shareDesign()">Copy link</button></div>
-<div class=row><button onclick="exportDesign()">Export</button><button onclick="document.querySelector('#upload').click()">Import</button></div>
-<input type=file hidden id=upload accept=".json" onchange="importDesign(this)"><input hidden id=linkField readonly aria-label="Share link"><div id=fileMsg role=status></div><div id=fileList></div></dialog>
+<dialog id=nameDialog aria-labelledby=nameTitle>
+<form onsubmit="event.preventDefault();submitName()">
+<h2 id=nameTitle></h2>
+<input id=coasterName aria-label="Coaster name" maxlength=50 required autofocus placeholder="Coaster name" oninput="nameError.textContent=''">
+<div id=nameError role=alert></div>
+<div class=row><button type=button onclick="nameDialog.close()">Cancel</button><button class=primary id=nameSubmit type=submit>Save</button></div>
+</form></dialog>
 <dialog id=pieceEdit onclose="selected=-1;draw()"><button onclick="pieceEdit.close()">Cancel</button><h2 id=pieceLabel></h2>
 <div id=editShape><label>Direction<select id=newTurn><option value=-4>Wide left</option><option value=-3>45° left</option><option value=3>45° right</option><option value=4>Wide right</option><option value=-2>Tight left</option><option value=-1>Left (original)</option><option value=0>Straight</option><option value=1>Right (original)</option><option value=2>Tight right</option></select></label>
 <label>Slope<select id=newSlope><option value=-3>Vertical down</option><option value=3>Vertical up</option><option value=-2>Steep down</option><option value=-1>Drop</option><option value=0>Level</option><option value=1>Climb</option><option value=2>Steep up</option></select></label>
@@ -128,9 +130,21 @@ dialog .row button{float:none}
 <div class=row><button autofocus onclick="document.querySelector('#replaceDraft').close()">Cancel</button><button id=discardDraft onclick="confirmExample(false)">Replace draft</button></div>
 </dialog>
 <dialog id=menu aria-label="Airtime menu"><div class=menuHead>
-<div><h2 id=draftName></h2><small id=saveInfo>Autosaved on this device</small></div>
+<div><h2><button id=renameDesign aria-label="Rename coaster" onclick="askName('rename')"><span id=draftName></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16 16 4q2-2 4 0t0 4L8 20l-5 1zM14 6l4 4"/></svg></button></h2><small id=saveInfo role=status>Draft autosaved</small></div>
 <button onclick="menu.close()">Done</button></div>
-<div class="row draftActions"><button class=primary onclick="showFiles()">Save &amp; share</button><button onclick="chooseExample('blank')">＋ New coaster</button></div>
+<div class="row draftActions">
+<button onclick="chooseExample('blank')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>New</button>
+<button id=saveDesign onclick="saveCurrent()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h12l5 5v13H3V3zM8 3v6h8V3M7 21v-8h10v8"/></svg>Save</button>
+<button onclick="askName('copy')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h13v13H8zM4 16H3V3h13v1"/></svg>Save as…</button>
+<button onclick="shareDesign()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16l8-8M9 8l4-4a5 5 0 0 1 7 7l-4 4M15 16l-4 4a5 5 0 0 1-7-7l4-4"/></svg><span id=copyLabel>Copy link</span></button>
+</div>
+<input hidden id=linkField readonly aria-label="Share link" onclick="this.select()">
+<div id=fileMsg role=status></div>
+<details id=files><summary>My coasters <span id=fileCount></span></summary>
+<div id=fileList></div>
+<div class=row><button onclick="document.querySelector('#upload').click()">Import file</button><button onclick="exportDesign()">Download file</button></div>
+<input type=file hidden id=upload accept=".json" onchange="importDesign(this)">
+</details>
 <details id=shelf></details>
 <h3>Examples</h3>
 <div id=examples>

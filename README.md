@@ -32,7 +32,7 @@
 
 ## Pick a coaster
 
-Open a layout below, then press **Test**. To keep an existing draft, use **☰ → Save & share → Save copy** first.
+Open a layout below, then press **Test**. To keep an existing draft, use **☰ → Save** first.
 
 | [![Switchfire above its splash pool](docs/media/switchfire.webp)][switchfire] | [![Afterburn spiraling around its lift](docs/media/afterburn.webp)][afterburn] | [![Tower Run on a bedroom tabletop](docs/media/tower.webp)][tower] |
 | :--- | :--- | :--- |
@@ -41,10 +41,10 @@ Open a layout below, then press **Test**. To keep an existing draft, use **☰ �
 
 ## Make it yours
 
-- **Start fresh.** Choose **☰ → New coaster**. Pick steel, wooden, single rail, inverted or toy. Use **Power** to add a chain lift to your first climb.
+- **Start fresh.** Choose **☰ → New**. Pick steel, wooden, single rail, inverted or toy. Use **Power** to add a chain lift to your first climb.
 - **Push your luck.** Add a jump from **Special** and adjust the landing with **+** and **−**. Change the approach speed and you might miss the catch.
-- **Race your own train.** Add a crossover, start a test and tap **+ Train**. Timing matters.
-- **Send a ride.** Choose **☰ → Save & share → Copy link**. The link holds the whole design. Friends can ride it and build their own version without an account.
+- **Race your own train.** Cross two level straights at a right angle, start a test and tap **+ Train**. Timing matters.
+- **Send a ride.** Choose **☰ → Copy link**. The link holds the whole design. Friends can ride it and build their own version without an account.
 
 | Camera | Touch | Mouse |
 | --- | --- | --- |

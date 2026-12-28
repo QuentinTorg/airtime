@@ -1,6 +1,6 @@
 // The station is the only fixed section. Every other piece, including the demo, is editable.
 let bank=0,drive='',ride=null,plan=null,lengths=[],storageOK=true
-let backwards=false,toy=false,designName='Untitled',light='auto',selected=-1
+let activeId=null,backwards=false,toy=false,designName='Untitled',light='auto',selected=-1
 // Profiles tune the same track solver, so swapping trains never rewrites pieces.
 const types={
  steel:{name:'Steel',spacing:2.8,roll:.12,drag:.002,launch:8,limit:24},
@@ -33,7 +33,7 @@ function loadTrack(){
 function saveTrack(){
  if(typeof location!=='undefined'&&location.hash.startsWith('#ride=')){history.replaceState(null,'',location.pathname+location.search);shared=false}
 
- try{localStorage.airtimeCars=cars;localStorage.setItem(trackKey,JSON.stringify(track));localStorage.setItem('airtime.meta',JSON.stringify([designName,toy,kit()]));storageOK=true;$('#saveInfo').textContent='Autosaved on this device'}
+ try{localStorage.airtimeCars=cars;localStorage.setItem(trackKey,JSON.stringify(track));localStorage.setItem('airtime.meta',JSON.stringify([designName,toy,kit(),activeId]));storageOK=true;$('#saveInfo').textContent='Autosaved on this device'}
  catch{$('#saveInfo').textContent='Storage unavailable';if(storageOK)say('Storage full · Keep this tab open');storageOK=false}
 }
 function nextPiece(p,d,g,b=bank,power=drive){return extend(p,d,g,b*Math.PI/6,power)}
@@ -50,9 +50,15 @@ function problem(d,g,b=bank){
  return checks.get(key)
 }
 function valid(d,g){return !problem(d,g)}
-function refresh(){
+function refresh(historyStep=false){
  checks.clear();plan=null;selected=-1;points=route(track,backwards)
  tip=points.at(-1);lengths=[0]
+ if(historyStep&&!match(tip)&&!valid(turn,grade)){
+  // Keep as many of the active controls as the restored endpoint permits.
+  for(const [d,g,b] of [[0,grade,bank],[turn,0,bank],[0,0,bank],[0,0,0]]){
+   if(!problem(d,g,b)){turn=d;grade=g;bank=b;break}
+  }
+ }
  for(let i=1;i<points.length;i++){
  let p=points[i],q=points[i-1]
  lengths.push(lengths.at(-1)+4*Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2]))
@@ -62,27 +68,49 @@ function refresh(){
 function commit(t){
  if(typeof validData==='function'&&!validData(t)){stop();say('Track limit reached · Save this design');return}
 
- past.push(track);if(past.length>200)past.shift()
+ past.push({track,backwards});if(past.length>200)past.shift()
  track=t;future=[];refresh();saveTrack();focusTip()
 }
-function reset(empty=false){stop();stash();backwards=false;designName=empty?'Untitled':'Pine Run';turn=grade=bank=0;drive='';guide=false;commit(empty?[]:starter());fit()}
+function reset(empty=false){stop();stash();activeId=null;backwards=false;designName=empty?'Untitled':'Pine Run';turn=grade=bank=0;drive='';guide=false;commit(empty?[]:starter());fit()}
 function reopen(){if(match(tip)&&track.length){
  let p=track.at(-1);backwards=!!p[5];[turn,grade,bank,drive]=p
  if(p[4])turn=0
  commit(track.slice(0,-1))
  if(p[4])previewElement(p[4],p[0])
 }}
-function undo(){if(ride)return;stop();if(plan){cancelPlan();return}if(past.length||track.length){future.push(track);track=past.length?past.pop():track.slice(0,-1);refresh();saveTrack();focusTip()}}
-function redo(){if(ride)return;stop();if(future.length){past.push(track);track=future.pop();refresh();saveTrack();focusTip()}}
+function stepHistory(from,to){
+ if(ride)return
+ stop()
+ if(plan){cancelPlan();return}
+ let entry=from.pop()
+ // A loaded layout has no edit history. Peel off its last placed piece.
+ if(!entry&&from===past&&track.length)entry={track:track.slice(0,-1),backwards:!!track.at(-1)[5]}
+ if(!entry)return
+ backwards=entry.backwards
+ to.push({track,backwards})
+ track=entry.track
+ refresh(true);saveTrack();focusTip()
+}
+function undo(){stepHistory(past,future)}
+function redo(){stepHistory(future,past)}
+function buildSpec(d=turn,g=grade){return [d,g,bank,drive,0,+backwards]}
 function add(d=turn,g=grade){
  if(ride||plan||!valid(d,g)){stop();return}
- turn=d;grade=g;commit([...track,[d,g,bank,drive,0,+backwards]])
+ turn=d;grade=g;commit([...track,buildSpec()])
  if(!valid(d,g))stop()
 }
 function setBank(n){if(problem(turn,grade,n)&&n!==0){say(problem(turn,grade,n));return}bank=n;ui();layout();focusTip()}
 function power(n){drive=units[n];$('#driveMenu').close();ui();layout()}
 function cancelPlan(){plan=null;ui();fit()}
-function acceptPlan(){let t=track.concat(plan.pieces.map(p=>[...p.slice(0,4),p[4]||0,+backwards,...p.slice(6)]));turn=bank=0;grade=plan.path.at(-1)[4];drive='';commit(t);fit()}
+function acceptPlan(){
+ const pieces=plan.pieces.map(p=>[...p.slice(0,4),p[4]||0,+backwards,...p.slice(6)])
+ if(plan.element){
+  turn=bank=0
+  grade=plan.path.at(-1)[4]
+  if(!followsSlope(plan.element))drive=''
+ }
+ commit(track.concat(pieces));fit()
+}
 // Find a short level return. Check whole candidates against rail clearance before showing one.
 function finish(){
  let root=tip,lead=[],base=points[0]
@@ -160,11 +188,10 @@ function openMenu(){
  let list=[]
  try{list=JSON.parse(localStorage.getItem('airtime.shelf')||'[]')}catch{}
  showRecent(list)
- $('#saveInfo').textContent=storageOK?'Autosaved on this device':'Local storage unavailable'
  menu.showModal();menu.scrollTop=0
 }
 function restore(i){
  let saved=JSON.parse(localStorage.getItem('airtime.shelf')||'[]')[i]
  if(!saved)return
- stash();menu.close();useType(saved.toy?'toy':saved.kit);cars=trainLength(saved.cars);backwards=false;designName=saved.name||'Untitled';turn=grade=bank=0;drive='';guide=false;commit(saved.t);fit()
+ requestOpen('recent',saved)
 }

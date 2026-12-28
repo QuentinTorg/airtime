@@ -4,7 +4,7 @@
 #elementHint,#fileMsg,#editHint{font-size:14px;font-weight:600;margin-top:10px;color:#bd501b}
 .dark [role=status]{color:#ffb579}
 #coasterName,#linkField,select{display:block;margin:9px 0;width:100%;padding:10px;border-radius:9px;font:15px system-ui;color:inherit;border:1px solid #91a8a9;background:transparent}
-#coasterName{margin-top:22px}#fileList button:first-child{flex:6;justify-content:space-between;overflow-wrap:anywhere;text-align:left}#fileList small{white-space:nowrap}
+#fileList button:first-child{flex:6;justify-content:space-between;overflow-wrap:anywhere;text-align:left}#fileList small{white-space:nowrap}
 #actions{gap:4px}#actions button{font-size:13px}#actions #build{font-size:15px;flex:1.55}
 #actions #last{flex:1}#actions #special{flex:1.1}button.primary{background:#097564;color:white}
 #backStop{width:100%;min-height:32px;font-size:12px;margin-bottom:4px}
@@ -78,8 +78,8 @@ dialog#menu{padding-top:0;scroll-padding-top:84px}
 #tips{margin-top:12px;border-top:1px solid #879da94d;font-size:14px}
 #tips summary{cursor:pointer;padding:12px 0;font-weight:650}
 #tips p{margin:0 0 10px}
-#draftName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:10px}
-#saveInfo{font-size:12px;font-weight:550}
+#draftName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#saveInfo{font-size:12px;font-weight:550;color:inherit;opacity:.78}
 #menu .draftActions{margin-top:14px}
 #examples{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
 #examples button{grid-column:span 2;float:none;display:flex;flex-direction:column;align-items:stretch;justify-content:start;padding:0 0 9px;gap:0;text-align:left;min-width:0;line-height:1.22;overflow:hidden}
@@ -117,3 +117,20 @@ dialog#menu{padding-top:0;scroll-padding-top:84px}
 #shelf span{min-width:0}
 #shelf strong,#shelf small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #shelf small{margin-top:4px;font-size:12px;font-weight:500}
+
+#renameDesign,#renameDesign:hover{background:transparent;color:inherit;font:inherit;padding:0;min-height:34px;max-width:100%}
+#renameDesign svg,.draftActions svg{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#renameDesign svg{width:16px;opacity:.72}
+
+#menu .draftActions button{flex-direction:column;min-height:62px;padding:4px 0;font-size:clamp(11px,3.25vw,13px);white-space:nowrap}
+#menu #linkField{width:100%;height:44px}
+#files,#menu #shelf:not(:empty){margin-top:6px;border-bottom:1px solid #879da94d;padding-bottom:4px}
+#files summary,#shelf summary{cursor:pointer;padding:10px 0;font-weight:650}
+#files .row{margin:6px 0}
+#fileList button{padding:8px 10px;min-width:0}
+#fileList small{font-size:11px;font-weight:500}
+#fileMsg:empty{margin:0}
+#nameDialog{max-width:380px}
+#nameDialog input{font-size:16px;margin:14px 0}
+#nameError:not(:empty){color:#bd501b;margin-bottom:10px}
+.dark #nameError:not(:empty),.dark #fileMsg{color:#ffbea0}

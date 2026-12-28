@@ -6,7 +6,7 @@ const run=code=>vm.runInContext(code,ctx)
 run(`
 let points,tip,turn=0,grade=0,track=starter(),guide=false,past=[],future=[]
 function ui(){} function layout(){} function fit(){} function focusTip(){} function stop(){} function say(){} function draw(){}
-const localStorage={setItem(){},getItem(){return null}},$=()=>({value:'Round Trip 🎢 #1.'})
+const localStorage={setItem(){},getItem(){return null}},$=()=>({});designName='Round Trip 🎢 #1.'
 refresh()
 `)
 for(let id=1;id<=11;id++){

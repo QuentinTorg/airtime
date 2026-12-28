@@ -7,7 +7,9 @@ assert.equal(extend(t,0,0).length,8);assert.equal(extend(t,2,0).length,16)
 assert.match(obstruction([[0,0,.25,0,-2,0,'']],extend([0,0,.25,0,-2,0,''],0,-2)),/low/i)
 let existing=[[0,0,1,0,0,0,''],[1,0,1,0,0,0,''],[2,0,1,0,0,0,'']]
 let crossing=[[1,-1,1,Math.PI/2,0,0,''],[1,-.5,1,Math.PI/2,0,0,''],[1,0,1,Math.PI/2,0,0,'']]
-assert.match(obstruction(existing.concat([[1,-1,1,Math.PI/2,0,0,'']]),crossing.slice(1)),/close/i)
+assert.equal(obstruction(existing.concat([crossing[0]]),crossing.slice(1)),'')
+for(const blocked of [[1,0,1,0,0,0,'station'],[1,0,1,0,0,.5,''],[1,0,1,Math.PI/2,0,0,'']])
+ assert.match(obstruction([...Array(9).fill([-10,0,1,0,0,0,""]),blocked,existing[2],crossing[0]],crossing.slice(1)),/close/i)
 let high=[[1,-1,2,Math.PI/2,0,0,''],[1,0,2,Math.PI/2,0,0,'']]
 assert.equal(obstruction(existing.concat([high[0]]),high.slice(1)),'')
 let s=[];for(let i=0;i<=112;i++){let x=i/8-8,z=x<-5?1:x<0?1+5*(1-Math.cos((x+5)*Math.PI/5))/2:x<4?1+5*(1+Math.cos(x*Math.PI/4))/2:1;s.push([x,-3,z,0,0])}
