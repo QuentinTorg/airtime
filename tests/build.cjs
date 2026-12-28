@@ -1,0 +1,22 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path')
+const ctx={console};vm.createContext(ctx)
+for(let f of ['geometry','builder','physics','elements']) vm.runInContext(fs.readFileSync(path.join(__dirname,'../dist',f+'.js'),'utf8'),ctx)
+const run=code=>vm.runInContext(code,ctx)
+run(`
+let cars=4,points,tip,turn=0,grade=0,track=starter(),guide=false,past=[],future=[]
+function ui(){} function layout(){} function fit(){} function focusTip(){} function stop(){} function say(){}
+const localStorage={setItem(){},getItem(){return null}},$=()=>({})
+refresh()
+`)
+assert.equal(run('valid(-1,-1)'),false)
+assert.equal(run('valid(0,-1)'),true)
+assert.equal(run('valid(-1,0)'),true)
+assert.equal(run('finish();plan.pieces.length'),12)
+assert.equal(run("acceptPlan();simulate(points,match(tip)).status"),'complete')
+assert.equal(run('reopen();match(nextPiece(tip,turn,grade).at(-1))'),true)
+assert.equal(run('undo();match(tip)'),true)
+assert.equal(run('redo();match(tip)'),false)
+assert.equal(run("reset(true);add(0,1);add();add();simulate(points,false).status"),'stall')
+assert.equal(run("reset(true);drive='launch';add();bank=1;add(1,0);drive='brake';add();finish();acceptPlan();simulate(points,match(tip)).status"),'complete')
+assert.equal(run('reset(true);finish();acceptPlan();match(tip)'),true)
+console.log('Construction and test runs passed')

@@ -1,0 +1,274 @@
+const libraryKey='airtime.library.2'
+let books=[],shared=false
+function validData(t){
+ if(!Array.isArray(t))return false
+ let previous=[0,0],count=0
+ for(let p of t){
+  if(!Array.isArray(p))return false
+  const side=p[5]?1:0
+  count+=p[4]?144:p[0]?48:Math.abs(p[1])===3||Math.abs(previous[side])===3?32:8
+  previous[side]=p[4]===2?previous[side]:p[1]
+ }
+ if(count>16000)return false
+ return Array.isArray(t)&&t.length<=2000&&t.every(p=>Array.isArray(p)&&p.length>=4&&p.length<=(p[4]>=14?7:6)&&(p[4]!==14||p[0]>=1&&p[0]<=20&&!p[5]&&Number.isInteger(p[6])&&p[6]>=40&&p[6]<=1500)&&p.slice(0,3).every((v,i)=>Number.isInteger(v)&&Math.abs(v)<=(p[4]===14&&i===0?20:[4,3,1][i]))&&units.includes(p[3])&&(p[4]==null||Number.isInteger(p[4])&&p[4]>=0&&p[4]<elements.length)&&(p[5]==null||[0,1].includes(p[5])))
+}
+function flipEnd(){
+ menu.close();if(match(tip)){say('Reopen the circuit first');return}
+ backwards=!backwards;turn=grade=bank=0;drive='';refresh();fit()
+}
+function chooseRoom(value){roomStyle=value;try{localStorage.airtimeRoom=value}catch{}}
+function syncMenu(){
+ $('#draftName').textContent=designName
+ $('#switchInfo').textContent=profile().name+' · Vertical lift'
+ $('#roomOptions').hidden=!toy
+ $('#roomChoice').value=roomStyle
+ $('#switchEnd').textContent=backwards?'Build forward':'Build backward'
+ $('#switchEnd').disabled=match(tip)
+ $('#coasterName').value=designName
+ for(let b of document.querySelectorAll('[data-kit]')){let on=b.dataset.kit===kit();b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))}
+ for(let b of document.querySelectorAll('[data-light]'))b.classList.toggle('active',b.dataset.light===light)
+ $('#snapCheck').checked=snapViews;$('#trainCount').value=cars
+}
+function selectKit(name){
+ useType(name);saveTrack();syncMenu();menu.close();draw()
+ say(profile().name+(track.some(p=>p[4]===14)?' · Retest jumps':''))
+}
+function lighting(value){light=value;try{localStorage.airtimeLight=value}catch{}syncMenu();draw()}
+function escapeName(str){return String(str).replace(/[&<>"']/g,s=>'&#'+s.charCodeAt(0)+';')}
+function titleValue(){return $('#coasterName').value.trim().slice(0,50)||'Untitled'}
+function library(){
+ $('#fileList').innerHTML=books.map((item,i)=>'<div class=row><button onclick="openDesign('+i+')">'+escapeName(item.name)+'<small>'+(item.toy?'Toy':types[item.kit]?.name||'Steel')+' · '+item.t.length+'</small></button><button title="Duplicate" onclick="duplicate('+i+')">⧉</button></div>').join('')
+}
+function shelfSave(){
+ try{localStorage.setItem(libraryKey,JSON.stringify(books));library();return true}
+ catch{$('#fileMsg').textContent='Storage unavailable · Export instead';return false}
+}
+function showFiles(){
+ menu.close();$('#coasterName').value=designName;$('#fileMsg').textContent='';$('#linkField').hidden=true;library();$('#files').showModal()
+}
+function pinDesign(){
+ designName=titleValue()
+ books.unshift({name:designName,t:track,toy,kit:kit(),cars});if(shelfSave()){$('#fileMsg').textContent='Saved on this device';saveTrack()}
+}
+function duplicate(i){books.unshift({...books[i],name:books[i].name.slice(0,44)+' copy'});shelfSave()}
+function openDesign(i){try{loadDesign(books[i]);$('#files').close()}catch{$('#fileMsg').textContent='Cannot open this layout'}}
+function loadDesign(item){
+ if(!item||!validData(item.t)||!route(item.t,false,true))throw Error('Invalid design')
+ stash();backwards=false;useType(item.toy?'toy':item.kit);cars=[1,2,3,4].includes(item.cars)?item.cars:4;designName=String(item.name||'Untitled').slice(0,50)
+ bank=grade=turn=0;drive='';commit(item.t);fit()
+}
+// A 16-bit instruction plus a repeat count. Links are self-contained.
+function pack(){
+ let data=[]
+ for(let [d,g,b,p,id=0,r=0,speed=0] of track){
+ let w=(d+2)+5*(g+2+5*(b+1+3*(units.indexOf(p)+4*(id+12*r))))
+ if(Math.abs(d)>2||Math.abs(g)>2||id>=12)w=7200+d+4+9*(g+3+7*(b+1+3*(units.indexOf(p)+4*(id+14*r))))
+ if(id===14)w=30000+speed*20+d-1
+ if(id===15||id===16)w=61000+(id-15)*2+r
+ if(data.length&&data.at(-2)===(w>>8)&&data.at(-1)===(w&255)&&data.at(-3)<255)data[data.length-3]++
+ else data.push(1,w>>8,w&255)
+ }
+ // v1 and v2 already carry the kit. Add a room suffix only for indoor designs.
+ const prefix=toy?'3.1'+cars+(roomStyle==='living'?'l':'b'):outdoor==='steel'?'2.0'+cars:'4.'+outdoor[0]+cars
+ return prefix+'.'+btoa(String.fromCharCode(...data)).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')+'.'+encodeURIComponent(titleValue())
+}
+function unpack(code){
+ let [version,kind,encoded,...title]=code.split('.')
+ if(encoded.length>10000||!(version==='4'&&/^[wsh][1-4]$/.test(kind)||version==='1'&&/^[01]$/.test(kind)||version==='2'&&/^[01][1-4]$/.test(kind)||version==='3'&&/^1[1-4][bl]$/.test(kind)))throw Error()
+ let bytes=atob(encoded.replaceAll('-','+').replaceAll('_','/')),t=[]
+ if(bytes.length%3)throw Error()
+ for(let i=0;i<bytes.length;i+=3){
+ let w=bytes.charCodeAt(i+1)*256+bytes.charCodeAt(i+2),n=bytes.charCodeAt(i)
+ let pop=k=>{let v=w%k;w=Math.floor(w/k);return v}
+ let special=w>=30000,custom
+ if(special){
+  if(w<61000)custom=[1+w%20,0,0,'',14,0,Math.floor((w-30000)/20)]
+  else if(w<61004)custom=[1,0,0,'',15+Math.floor((w-61000)/2),w%2,0]
+  else throw Error()
+  w=0
+ }
+ let extended=w>=7200
+ if(extended)w-=7200
+ let piece=custom|| (extended?[pop(9)-4,pop(7)-3,pop(3)-1,units[pop(4)],pop(14),pop(2)]:[pop(5)-2,pop(5)-2,pop(3)-1,units[pop(4)],pop(12),pop(2)])
+ if(!n||w||t.length+n>2000)throw Error()
+ while(n--)t.push(piece)
+ }
+ return {name:decodeURIComponent(title.join('.')).slice(0,50),toy:kind[0]==='1',kit:kind[0]==='h'?'hanging':kind[0]==='w'?'wood':kind[0]==='s'?'single':kind[0]==='1'?'toy':'steel',room:version==='3'?(kind[2]==='l'?'living':'bedroom'):undefined,cars:Number(kind[1])||4,t}
+}
+async function shareDesign(){
+ let url=location.origin+location.pathname+'#ride='+pack(),field=$('#linkField')
+ field.value=url;field.hidden=false;field.select()
+ try{await navigator.clipboard.writeText(url);$('#fileMsg').textContent='Link copied · '+(toy?'Toy · '+(roomStyle==='living'?'Living room':'Bedroom'):profile().name)}catch{$('#fileMsg').textContent='Copy the selected link'}
+}
+function exportDesign(){
+ let a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({version:1,name:titleValue(),toy,kit:kit(),cars,t:track})],{type:'application/json'}))
+ a.download=titleValue().replace(/[^a-zA-Z0-9_-]/g,'-')+'.airtime.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+}
+async function importDesign(el){
+ try{if(!el.files[0]||el.files[0].size>300000)throw Error()
+ let item=JSON.parse(await el.files[0].text());if(item.version!==1)throw Error()
+ loadDesign(item);$('#files').close()}catch{$('#fileMsg').textContent='Choose an Airtime design file'}finally{el.value=''}
+}
+function initDesign(){
+ try{
+ roomStyle=localStorage.airtimeRoom==='living'?'living':'bedroom'
+ let [name,indoor,style]=JSON.parse(localStorage.getItem('airtime.meta')||'["Pine Run",false]')
+ designName=name;useType(indoor?'toy':style);light=localStorage.airtimeLight||'auto';snapViews=localStorage.airtimeSnap!=='off'
+ cars=[1,2,3,4].includes(+localStorage.airtimeCars)?+localStorage.airtimeCars:4;books=JSON.parse(localStorage.getItem(libraryKey)||'[]').filter(i=>validData(i.t))
+ }catch{}
+ if(typeof location!=='undefined'&&location.hash.startsWith('#ride=')){
+ try{let item=unpack(location.hash.slice(6));if(!validData(item.t)||!route(item.t,false,true))throw Error()
+ stash();track=item.t;designName=item.name;useType(item.toy?'toy':item.kit);roomStyle=item.room||roomStyle;cars=item.cars;shared=true;if(toy&&designName==='Tower Run'){angle=-.53;pitch=.35}if(designName==='Switchfire')frameSwitchfire();say('Opened · '+designName)}
+ catch{say('Invalid link · Restored your draft')}
+ }
+}
+function inspectAt(x,y){
+ let dist=25,index=-1
+ for(let p of points){
+ let [u,v]=projectPoint(kit()==='hanging'?offset(p,0,.64):p),d=Math.hypot(x-u,y-v)
+ if(d<dist&&p[8]!=null){index=p[8];dist=d}
+ }
+ if(index<0)return
+ inspectPiece(index)
+}
+function inspectPiece(index){
+ selected=index;let piece=track[index]
+ $('#jumpTune').hidden=piece[4]!==14
+ $('#powerLabel').hidden=piece[4]>=14
+ if(piece[4]===14)setupGap(index)
+ $('#pieceLabel').textContent=(elements[piece[4]]||pieceName(0,piece[0]))+' · '+(index+1)
+ $('#editShape').hidden=!!piece[4]
+ for(let opt of $('#newTurn').options)if(Math.abs(+opt.value)===1)opt.hidden=+opt.value!==piece[0]
+ $('#newTurn').value=piece[0];$('#newSlope').value=piece[1];$('#newBank').value=piece[2]
+ $('#newPower').disabled=piece[4]>=14;$('#newPower').value=piece[3];$('#editHint').textContent=''
+ draw();$('#pieceEdit').showModal()
+}
+function changePiece(kind){
+ let t=track.slice(),s=t[selected].slice(),back=!!s[5]
+ if(kind==='trim')t=t.filter((p,i)=>i<selected||!!p[5]!==back)
+ else if(kind==='remove')t.splice(selected,1)
+ else{
+ if(!s[4]){s[0]=+$('#newTurn').value;s[1]=+$('#newSlope').value;s[2]=+$('#newBank').value}
+ if(s[4]===14){
+  if(!gapSpeed){$('#editHint').textContent='Check the approach speed first';return}
+  s[0]=Number($('#gapSlider').value);s[6]=gapSpeed
+ }
+ s[3]=$('#newPower').value;t[selected]=s
+ }
+ const after=route(t,backwards,true)
+ if(kind==='apply'&&s[4]===14&&after&&match(tip)&&!match(after.at(-1))){
+  $('#editHint').textContent='This would open the circuit · Try another length';return
+ }
+ if(!after){$('#editHint').textContent='Track blocked · Try a different shape';return}
+ $('#pieceEdit').close();commit(t);fit()
+}
+function toyDemo(){
+ const run=(n,...spec)=>Array.from({length:n},()=>spec)
+ return [...run(5,0,0,0,'launch'),[1,0,0,'',1],...run(3,0,0,0,'brake'),[1,0,1,''],[1,0,1,''],...run(14,0,0,0,''),[1,0,0,''],[0,0,0,''],[1,0,0,'']]
+}
+function towerDemo(){
+ const run=(n,...p)=>Array.from({length:n},()=>p)
+ return [...run(6,0,2,0,'lift'),...run(5,0,0,0,'lift'),[2,0,0,''],[2,0,0,''],...run(5,0,-2,0,''),...run(2,0,-1,0,''),[0,0,0,''],[-1,0,0,'',1],...run(7,0,0,0,'brake'),[2,0,0,''],[0,0,0,''],[2,0,0,''],...run(4,0,0,0,'')]
+}
+// One lift. Higher resistance calls for a taller crest and deeper valleys.
+// Distances are in builder pieces, with descent measured in half-height steps.
+function switchfire(type){
+ const {tower,half,dive}=({
+  steel: {tower:13,half:4,dive:6},
+  single:{tower:12,half:4,dive:5},
+  wood:  {tower:18,half:6,dive:9},
+  toy:   {tower:17,half:6,dive:8}
+ })[type==='hanging'?'steel':type]
+ const track=[]
+ function line(n,g=0,b=0,d=0,power=''){
+  for(let i=0;i<n;i++)track.push([d,g,b,power])
+ }
+ function special(id,side=1){track.push([side,0,0,'',id])}
+ function bend(side,g=0){line(1,g,0,3*side)}
+ function arc(side,n=1){line(1,0,side);line(n,0,side,4*side);line(1)}
+ function descend(steps,side,flat){
+  // Ease into and out of the valley along longer diagonal transitions.
+  bend(side,-1);line(steps-3,-1);bend(-side);line(flat)
+ }
+ for(let grade of [1,2,3,2,1,0])line(grade===3?tower:1,grade,0,0,'lift')
+
+ descend(12,-1,2);special(1)
+ // Take the reversals diagonally to stretch the pullouts.
+ descend(half,1,1);bend(-1);special(12)
+ bend(-1);bend(1);special(13);bend(1)
+ line(1);arc(1,2)
+ descend(dive,-1,3);bend(-1);special(7)
+ bend(1,-1);bend(-1);special(8);bend(1)
+
+ // A second loop leads through the infield and back beneath the upper track.
+ line(2);special(1,-1);line(1);special(3)
+ line(2);arc(1,2)
+ if(type==='wood'||type==='toy'){line(2,-1);line(2)}
+ special(2,-1)
+ line(1,0,1);line(1,-1,1,4);line(2,-1);line(1);arc(1)
+ special(9)
+
+ // Use the actual coast speed to place the receiver.
+ const approach=simulate(route(track),false,4,type==='toy',types[type])
+ const speed=Math.round(approach.frames.at(-1).v*10)
+ track.push([4,0,0,'',14,0,speed])
+ line(1)
+ const [x,y,z]=route(track).at(-1).slice(0,3).map(v=>Math.round(v*2)/2)
+ line(x+1);arc(-1,2);line(1);arc(-1);line(1);special(15)
+ // Cross at x=4, pass beneath the lift and spiral down to lake level.
+ const down=2*(z-2.5)
+ line(y+7-down);line(down,-1);line(1);arc(-1)
+ special(3);arc(-1);arc(-1)
+ line(1,0,-1);line(1,-1,-1,-4);line(1);arc(-1)
+ special(16);arc(-1);line(2);arc(-1)
+ line(3,0,0,0,'brake')
+ return track
+}
+function frameSwitchfire(){
+ angle=innerHeight>innerWidth?2.04:2.55
+ pitch=.68
+}
+// Keep the original shared steel ride byte-for-byte, including its jump speed.
+const afterburnCode='2.04.AQB1FAB6AQB1AQBwAQAHAhwyAQAgBgAlAQFQARxyAQAgARyBAQAlARyBAT_vARyBARx7AULjARx7AQAlAQAMAhw7AQAlARx4AwAgARx7AwAlARyBAQhaARxyARyBAQmGARx7AgAlAQFSAQAlAQOqAgAlAQAMAhw7AQAlAQJ8AQAMARwyAgAgAQAlAQAMARw7AQAlAQqyAQAMAhw7ARwyAxw7AQAlAYK3DwAlAQAMAhw7AgAlAQAMARw7AgAlAe5IBgAlAQAgAQAlAQAMARw7AQAlAQOqAQAMARw7AQAlAQAMARw7AQAlAQAMARwyAQAlAQAMARw7AQAlAe5KAQAMARw7AgAlAQAMARw7AQAlAwEG.Afterburn'
+const examples={
+ blank:()=>({name:'Untitled',kit:kit(),cars,t:[]}),
+ switchfire:()=>({name:'Switchfire',kit:kit(),cars:4,t:switchfire(kit())}),
+ afterburn:()=>unpack(afterburnCode),
+ pine:()=>({name:'Pine Run',kit:'steel',cars:4,t:starter()}),
+ tabletop:()=>({name:'Tabletop Twist',kit:'toy',cars:4,t:toyDemo()}),
+ tower:()=>({name:'Tower Run',kit:'toy',cars:4,t:towerDemo()})
+}
+let pendingExample=null
+function chooseExample(id){
+ const item=examples[id]()
+ pendingExample={id,item}
+ if(!track.length&&!plan&&!future.length){confirmExample(false);return}
+ $('#replaceTitle').textContent=id==='blank'?'Start a new coaster?':'Edit '+item.name+'?'
+ $('#replaceWarning').textContent='This replaces “'+designName+'” and its autosave. Save a copy to keep your changes.'
+ $('#replaceError').textContent=''
+ $('#replaceDraft').showModal()
+}
+function confirmExample(keep){
+ if(!pendingExample)return
+ const {id,item}=pendingExample
+ if(keep){
+  const copy={name:designName,t:track,toy,kit:kit(),cars}
+  books.unshift(copy)
+  if(!shelfSave()){
+   books.shift()
+   $('#replaceError').textContent='Couldn’t save a copy. Cancel and export your draft first.'
+   return
+  }
+ }
+ if($('#replaceDraft').open)$('#replaceDraft').close()
+ pendingExample=null
+ menu.close()
+ stopCamera()
+ if(id==='switchfire')frameSwitchfire()
+ else if(id==='tower'){angle=-.53;pitch=.35}
+ else{angle=.49;pitch=.69}
+ guide=false
+ loadDesign(item)
+ if(keep)say('Copy saved in My coasters')
+}

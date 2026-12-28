@@ -1,0 +1,157 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Airtime · Coaster Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#182f39;background:#afd78b;font:15px system-ui;overflow:hidden}nav,.row,button,.bar{display:flex;align-items:center;gap:5px}
+nav{background:#eff2f3;padding:4px;border-radius:14px}button{touch-action:manipulation;justify-content:center;border:0;cursor:pointer;color:inherit;background:#f0f3f4;border-radius:10px;min-height:43px;font:650 14px system-ui;padding:0 13px}button:hover{background:#e2eaec}button.active{background:#193641;color:white}nav button{background:none;padding:0 20px}nav button.active{background:white;color:#193641;box-shadow:0 2px 5px #1232}button:disabled{opacity:.35;cursor:default}main{position:absolute;inset:72px 0 0}canvas{width:100%;height:100%;touch-action:none;cursor:grab}aside,.bar,#hint{position:absolute;background:white;box-shadow:0 4px 22px #203c3826;border-radius:18px}aside{right:22px;top:50%;transform:translateY(-50%);padding:19px;width:330px;max-height:97%;overflow:auto}h2{margin:0;font-size:21px;letter-spacing:-.7px}small{font-weight:700;color:#557076;font-size:12px}label{display:block;margin:15px 0 6px;font-size:12px;font-weight:700;color:#597076}.row>*{flex:1;padding:0 4px}button i{font:24px Arial}button.piece{flex-direction:column;font-size:12px;gap:1px;height:58px}.row{margin-top:6px}#build{background:#ff632f;color:#fff;font-size:16px;height:50px;flex:3}#build:hover{background:#ea5023}.bar{left:20px;top:20px;padding:6px;border-radius:14px}.bar button{background:white}.bar button:hover{background:#edf2ef}.bar button.active{background:#193641}#camera{top:auto;bottom:20px}#hint{bottom:23px;left:235px;padding:12px 16px;color:white;background:#193641;font-size:13px;pointer-events:none}#direct{position:absolute;width:0;height:0}#direct button{position:absolute;border-radius:50%;width:48px;height:48px;box-shadow:0 3px 9px #1233;background:white;font-size:23px;border:2px solid #193641}#direct button:hover{background:#ffe9cf}dialog{border:0;border-radius:21px;width:min(520px,94%);padding:24px;color:inherit;line-height:1.5}dialog::backdrop{background:#132c3988}dialog button{float:right}h3{margin-bottom:4px}p{margin:4px 0 14px}.split{display:flex;justify-content:space-between;align-items:center}#desc{min-height:38px;font-size:13px;color:#536971;margin-top:7px}#meter{font-variant-numeric:tabular-nums}#tools{font-size:13px;padding-right:14px}
+
+main{inset:0}#brand,.bar{position:absolute;background:white;box-shadow:0 3px 14px #1242;border-radius:14px;top:14px;bottom:auto;left:14px;height:46px;padding:3px 10px}
+#brand em{font:bold italic 21px Arial;letter-spacing:-1px}#brand svg{width:30px}
+#tools{left:171px;padding:2px}#camera{left:auto;right:14px;top:14px;bottom:auto;padding:2px}
+.bar button{font-size:21px;width:42px;padding:0}
+aside{width:352px;padding:13px;top:calc(50% + 26px);max-height:calc(100% - 85px)}
+button.piece{height:60px;font-size:11px;gap:0;min-width:0}
+svg{width:100%;height:35px;display:block;overflow:visible}#direct svg{width:36px;flex:none}
+#height{width:100%;display:flex;justify-content:space-between;padding:6px 10px;text-align:left;background:#eff5f4;font-size:13px}
+#height b{color:#09675d}#height small{display:block;font-size:11px}
+#guide{margin:5px 1px;font-size:13px;line-height:1.45}
+#build{touch-action:none;user-select:none;-webkit-touch-callout:none;background:#d94b1e}
+#hint{left:12px;bottom:14px;max-width:65%;z-index:3}
+nav{margin:12px 0;gap:1px}nav button{padding:0 6px;flex:1;font-size:13px}
+button:disabled{opacity:.44}#last{font-size:12px;line-height:1.25;flex:1.5}
+@media(max-width:960px) and (orientation:portrait){
+aside{top:auto;bottom:calc(6px + env(safe-area-inset-bottom));left:6px;right:6px;transform:none;width:auto;padding:8px;max-height:48%}
+.row{margin-top:4px}button.piece{height:clamp(44px,6.6vh,57px);font-size:11px}svg{height:30px}#build{height:44px}
+#hint{top:62px;bottom:auto;max-width:95%}
+}
+@media(max-width:960px){#brand em{display:none}#brand,.bar,#camera{top:7px;left:6px;padding:2px 5px}#tools{left:78px}#camera{right:6px;left:auto}.bar button{width:clamp(32px,10vw,42px)}}
+@media(orientation:landscape) and (max-height:540px){
+aside{width:min(305px,49vw);right:6px;top:50%;max-height:97%;padding:7px}#camera{top:auto;bottom:8px;left:6px;right:auto}#hint{bottom:60px}button.piece{height:47px}svg{height:30px}#build{height:43px}}
+
+#tools button{flex-direction:column;gap:0;font-size:11px;width:48px}
+#tools svg,#camera svg{width:22px;height:22px}
+#tilt{font-size:13px;width:48px}
+#camera,#tools{gap:1px;padding:2px}
+#tools button:disabled{opacity:.46}
+@media(max-width:960px){
+ #brand{width:44px;font-size:18px}#brand svg{display:none}#tools{left:55px}
+ #camera button{width:clamp(36px,10.6vw,43px)}
+}
+@media(max-width:380px){#full{display:none}#tools button{width:41px}}
+@media(orientation:landscape) and (max-height:540px){
+ #brand{width:44px}#brand em,#brand svg{display:none}#tools{left:55px}
+ #camera{left:6px;right:auto;bottom:6px;top:auto}
+}
+@media(orientation:landscape) and (max-width:750px) and (min-height:541px){
+ aside{right:6px;width:48vw;padding:8px}
+}
+.dark{color-scheme:dark}
+.dark body,.dark dialog,.dark aside,.dark #brand,.dark .bar,.dark .bar button,.dark #direct button{background:#18262e;color:#f1f7f7}
+.dark button,.dark nav,.dark #height{background:#293c46;color:#edf4f5}
+.dark small{color:#b5ccd4}.dark #height b{color:#72e4cb}.dark #desc{color:#d2e6ed}
+.dark button:hover,.dark .bar button:hover{background:#375462}
+.dark button.active,.dark #tilt.active{background:#96e5d3;color:#102a32}
+.dark #build{background:#ff8656;color:#24160e}
+.dark #direct button{border-color:#9ddaca}
+.piece[aria-disabled=true]{opacity:.42;cursor:help}
+#desc button{display:inline-flex;min-height:36px;padding:0 7px;font-size:12px}
+
+[hidden]{display:none!important}
+button{user-select:none;-webkit-user-select:none}
+#actions{margin-top:8px}#runTest,#rideBtn{background:#087565;color:white;font-weight:750}
+#last{font-size:14px;flex:1.1}#build{flex:2}
+.aux button{min-height:39px} .aux svg{width:40px;height:22px}
+#powerBtn{flex:1.75;font-size:13px}
+#driveMenu{width:min(320px,94%)}#driveMenu button{width:100%;margin:3px 0;float:none;justify-content:flex-start;gap:14px}
+#driveMenu i{width:18px;height:7px;border-radius:5px}
+dialog .row button{float:none}
+#hud,#ridebar,#result{position:absolute;z-index:3;left:50%;transform:translateX(-50%);background:#112e37ed;color:white;box-shadow:0 3px 18px #142b3638;border-radius:16px;text-align:center}
+#hud{top:14px;padding:12px 14px;font-variant-numeric:tabular-nums;white-space:pre;font-weight:650;font-size:14px}
+#result{bottom:126px;line-height:1.6;padding:10px 16px;font-size:14px;width:max-content;max-width:96%}
+#ridebar{bottom:max(10px,env(safe-area-inset-bottom));padding:8px;width:min(450px,97vw)}
+#ridebar button{font-size:14px;color:white;background:#33515a;padding:0 7px}#ridebar #rideBtn{background:#098776;flex:1.7}
+#scrub{width:96%;accent-color:#ff8e52;height:21px;margin:2px 0}
+@media(max-width:960px){#hud{top:62px}#camera[hidden]~#hud{top:10px}}
+@media(max-height:540px) and (orientation:landscape){
+ #hud{left:8px;transform:none;top:8px;font-size:12px}
+ #ridebar~#result{bottom:98px}
+ #ridebar:not([hidden]){bottom:5px}
+ main:has(#ridebar:not([hidden])) #camera{top:7px;bottom:auto;left:auto;right:7px}
+ .aux button{min-height:34px}#actions{margin-top:4px}
+}
+@media(orientation:portrait) and (max-height:710px){aside{max-height:56%}.aux button{min-height:34px}}
+@media(max-width:370px){#ridebar button{font-size:12px}.row button.piece{font-size:10px}}
+#result button{margin:6px auto 0;background:#73e1c8;color:#13383c;min-height:39px}#result{pointer-events:auto}#driveMenu button{float:none}
+#shelf:not(:empty){margin-top:12px}#shelf summary{cursor:pointer;font-weight:650}
+#shelf button{float:none;width:100%;margin-top:4px}
+#actions{position:sticky;bottom:0;background:inherit;padding-top:2px}
+@media(max-width:960px){#camera button{padding:0 3px}}
+@media(max-height:540px) and (orientation:landscape){#result{top:60px;bottom:auto!important}#hud{padding:10px 7px}#ridebar{padding:4px}}
+
+@media(orientation:landscape) and (max-height:540px){
+ #result{top:auto;bottom:101px!important;line-height:1.35;padding:8px 13px}
+ #hud{transform:none;left:7px;top:7px}
+ #actions{position:static}
+}
+@media(max-width:370px){#height{font-size:12px;padding:4px 6px}#build{font-size:14px}.aux svg{width:29px}}
+@media(max-width:960px) and (orientation:portrait){#desc{font-size:12px;min-height:24px}#guide{font-size:12px}}
+</style><link rel=stylesheet href=studio.css>
+<main><canvas></canvas><button id=brand onclick="openMenu()" aria-label="Airtime menu">☰ <svg width="40" height="32" viewBox="0 0 40 32"><path d="M2 26 Q11 -15 20 16 T38 6" fill="none" stroke="#ff632f" stroke-width="5"/><circle cx="11" cy="12" r="3"/></svg><em>Airtime</em></button><div id=direct></div>
+<div id=tools class=bar><button title="Undo" onclick="undo()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path transform="translate(0 0)" d="M9 4 3 10l6 6M3 10h11q7 0 7 8v2"/></svg>Undo</button><button title="Redo" onclick="redo()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path transform="translate(24 0) scale(-1 1)" d="M9 4 3 10l6 6M3 10h11q7 0 7 8v2"/></svg>Redo</button></div>
+<div id=camera class=bar>
+<button title="Rotate 90 degrees" aria-label="Rotate view" onclick="orbit(1)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M17 8C7 5-1 12 5 16s19 1 16-5M15 4l3 4-5 2"/></svg></button>
+<button id=tilt title="Switch overhead and angled views" onclick="orbit(0)">Top</button>
+<button title="Zoom out" onclick="zoom(.8)">−</button><button title="Zoom in" onclick="zoom(1.25)">＋</button><button id=full title="Fit track and station" onclick="fit()">⛶</button></div>
+<div id=hint hidden></div><aside></aside><div id=hud hidden><span id=readout></span><small id=powerReadout hidden></small></div>
+<div id=ridebar hidden><div class=Timeline><button id=dispatch title="Send another train" onclick="dispatchTrain()">＋ Train</button><input id=scrub aria-label="Ride position" type=range min=0 step=.01 value=0 oninput="scrubTo(this.value)"><button id=soundToggle onclick="toggleSound()" aria-label="Mute ride" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class=waves d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class=silent d="m16 9 6 6m0-6-6 6"/></svg></button></div>
+<div class=row id=transport><button id=pauseBtn onclick="pausePlay()">Pause</button><button id=speedToggle onclick="speedUp()">1×</button><button id=rideBtn onclick="switchSeat()">Front seat</button><button onclick="toggleAnalysis()">Stats</button><button onclick="editAgain()">Edit</button></div></div><div id=report hidden><div id=scores></div><div class=row><button id=peakJump onclick="setMetric(1);scrubTo(ride.stats.maxSpeed.t)">Speed</button><button id=forceJump onclick="setMetric(2);scrubTo(ride.stats.hot.t)">Force</button></div><div id=numbers></div><div id=risk></div><div class=split><button id=mapMetric onclick="setMetric(heat%3+1)">Speed</button><span id=legend></span><button onclick="toggleAnalysis()" aria-label="Close stats">×</button></div><div id=plot onclick="plotSeek(event)"></div></div><div id=result hidden></div></main>
+<dialog id=driveMenu><button onclick="driveMenu.close()" style="justify-content:space-between">Next piece <span>×</span></button>
+<button onclick="power(0)"><i style="background:#ff773e"></i>Coast</button>
+<button onclick="power(1)"><i style="background:#ffd243"></i>Chain lift</button>
+<button onclick="power(2)"><i style="background:#17bff6"></i>Launch</button>
+<button onclick="power(3)"><i style="background:#e24752"></i>Brake</button></dialog>
+<dialog id=elementDialog><button onclick="document.querySelector('#elementDialog').close()">Done</button><h2>Special track</h2><div id=elementHint role=status></div><div id=elementList></div></dialog>
+<dialog id=files><button onclick="files.close()">Done</button><h2>My coasters</h2>
+<input id=coasterName aria-label="Coaster name" maxlength=50 placeholder="Name your coaster">
+<div class=row><button class=primary onclick="pinDesign()">Save copy</button><button onclick="shareDesign()">Copy link</button></div>
+<div class=row><button onclick="exportDesign()">Export</button><button onclick="document.querySelector('#upload').click()">Import</button></div>
+<input type=file hidden id=upload accept=".json" onchange="importDesign(this)"><input hidden id=linkField readonly aria-label="Share link"><div id=fileMsg role=status></div><div id=fileList></div></dialog>
+<dialog id=pieceEdit onclose="selected=-1;draw()"><button onclick="pieceEdit.close()">Cancel</button><h2 id=pieceLabel></h2>
+<div id=editShape><label>Direction<select id=newTurn><option value=-4>Wide left</option><option value=-3>45° left</option><option value=3>45° right</option><option value=4>Wide right</option><option value=-2>Tight left</option><option value=-1>Left (original)</option><option value=0>Straight</option><option value=1>Right (original)</option><option value=2>Tight right</option></select></label>
+<label>Slope<select id=newSlope><option value=-3>Vertical down</option><option value=3>Vertical up</option><option value=-2>Steep down</option><option value=-1>Drop</option><option value=0>Level</option><option value=1>Climb</option><option value=2>Steep up</option></select></label>
+<label>Bank<select id=newBank><option value=-1>Left</option><option value=0>None</option><option value=1>Right</option></select></label></div>
+<div id=jumpTune hidden><label>Gap<input type=range id=gapSlider min=1 max=20 oninput="describeGap()"></label><output id=gapSummary></output></div>
+<label id=powerLabel>Power<select id=newPower><option value="">Coast</option><option value=lift>Chain lift</option><option value=launch>Launch</option><option value=brake>Brake</option></select></label>
+<div id=editHint role=status></div><div class=row><button onclick="changePiece('remove')">Remove</button><button onclick="changePiece('trim')">Trim here</button><button class=primary onclick="changePiece('apply')">Apply</button></div></dialog>
+<dialog id=replaceDraft aria-labelledby=replaceTitle aria-describedby=replaceWarning onclose="if(!this.open)pendingExample=null">
+<h2 id=replaceTitle></h2><p id=replaceWarning></p>
+<div id=replaceError role=status></div>
+<button class=primary id=saveFirst onclick="confirmExample(true)">Save copy &amp; open</button>
+<div class=row><button autofocus onclick="document.querySelector('#replaceDraft').close()">Cancel</button><button id=discardDraft onclick="confirmExample(false)">Replace draft</button></div>
+</dialog>
+<dialog id=menu aria-label="Airtime menu"><div class=menuHead>
+<div><h2 id=draftName></h2><small id=saveInfo>Autosaved on this device</small></div>
+<button onclick="menu.close()">Done</button></div>
+<div class="row draftActions"><button class=primary onclick="showFiles()">Save &amp; share</button><button onclick="chooseExample('blank')">＋ New coaster</button></div>
+<details id=shelf></details>
+<h3>Examples</h3>
+<div id=examples>
+<button onclick="chooseExample('switchfire')"><img alt="" src="switchfire.png"><strong>Switchfire</strong><small id=switchInfo></small></button>
+<button onclick="chooseExample('afterburn')"><img alt="" src="afterburn.png"><strong>Afterburn</strong><small>Steel · Spiral drop</small></button>
+<button onclick="chooseExample('pine')"><img alt="" src="pine.png"><strong>Pine Run</strong><small>Open starter</small></button>
+<button onclick="chooseExample('tabletop')"><img alt="" src="tabletop.png"><strong>Tabletop Twist</strong><small>Toy loop</small></button>
+<button onclick="chooseExample('tower')"><img alt="" src="tower.png"><strong>Tower Run</strong><small>Toy drop</small></button>
+</div>
+<h3>Coaster type</h3><div id=kits role=group aria-label="Coaster type">
+<button data-kit=steel onclick="selectKit('steel')"><svg viewBox="0 0 48 32" aria-hidden="true"><path stroke="#aa4824" d="M8 26l29-20M11 13l14 13M22 5l14 13"/><path stroke="#ff7736" d="M3 19L31 2M18 30L45 12"/></svg>Steel</button>
+<button data-kit=wood onclick="selectKit('wood')"><svg viewBox="0 0 48 32" aria-hidden="true"><path stroke="#ad713f" d="M7 11v18l14-21v21l-14-18m14-3 18 21V6L21 29"/><path stroke="#e19951" d="M3 12L44 4M3 18l41-8"/></svg>Wooden</button>
+<button data-kit=single onclick="selectKit('single')"><svg viewBox="0 0 48 32" aria-hidden="true"><path stroke="#5444a1" stroke-width="10" d="M6 26L42 7"/><path stroke="#b5a6ff" d="M6 22L42 3"/></svg>Single rail</button>
+<button data-kit=hanging onclick="selectKit('hanging')"><svg viewBox="0 0 48 32" aria-hidden="true"><path stroke="#098b99" stroke-width="5" d="M5 10L43 4"/><path stroke="#38556c" d="M15 9v10m16-12v10"/><path stroke="#f39516" stroke-width="5" d="M12 17v9h8m8-11v9h8"/></svg>Inverted</button>
+<button data-kit=toy onclick="selectKit('toy')"><svg viewBox="0 0 48 32" aria-hidden="true"><path stroke="#fac53d" d="M7 17l14 13M17 10l14 13M27 3l14 13"/><path stroke="#2291dc" d="M3 19L31 2M18 30L45 12"/><circle fill="#eb4c39" cx="21" cy="26" r="5"/></svg>Toy set</button></div>
+<div id=roomOptions hidden><label>Toy ride setting<select id=roomChoice onchange="chooseRoom(this.value)"><option value=bedroom>Bedroom</option><option value=living>Living room</option></select></label></div><label>Train length <select id=trainCount onchange="cars=+this.value;saveTrack()"><option value=1>1 car</option><option value=2>2 cars</option><option value=3>3 cars</option><option value=4 selected>4 cars</option></select></label><h3>Lighting</h3><div class=row><button data-light=auto onclick="lighting('auto')">Auto</button><button data-light=day onclick="lighting('day')">Day</button><button data-light=dusk onclick="lighting('dusk')">Sunset</button><button data-light=night onclick="lighting('night')">Night</button></div><h3>Appearance</h3><div class=row id=theme><button data-theme="system" onclick="chooseTheme(this.dataset.theme)">System</button><button data-theme="light" onclick="chooseTheme(this.dataset.theme)">Light</button><button data-theme="dark" onclick="chooseTheme(this.dataset.theme)">Dark</button></div><div class=typeHeading><h3>Construction controls</h3><button id=switchEnd onclick="flipEnd()">Build backward</button></div><nav></nav><label><input type=checkbox id=snapCheck onchange="snapViews=this.checked;localStorage.airtimeSnap=snapViews?'on':'off'">Snap rotation</label>
+<details id=tips><summary>Quick tips</summary>
+<p><b>Build</b> · Hold Build to repeat. Tap a piece to edit it. Try Finish to find a route home.</p>
+<p><b>Camera</b> · Drag to pan. Pinch to zoom, twist to turn or slide two fingers up and down to tilt. Right-drag to orbit on desktop.</p>
+<p><b>Stunts</b> · Adjust jump landings with + and −. Retest after switching trains. Cross level track at right angles. Add a splash at 6 m or lower.</p>
+<p><b>Test</b> · Tap + Train to send another train. Tap a peak in Stats to locate it on the track. Ratings are game estimates.</p>
+<p><b>Share</b> · A copied link includes the whole design. Saved copies stay on this device.</p>
+</details></dialog>
+<script src=geometry.js></script><script src=physics.js></script><script src=builder.js></script><script src=scenery.js></script><script src=scene.js></script><script src=sound.js></script><script src=ride.js></script><script src=stunts.js></script><script src=elements.js></script><script src=recent.js></script><script src=designs.js></script><script src=gestures.js></script><script src=analysis.js></script><script src=rods.js></script><script src=renderer.js></script><script src=lab.js></script></html>

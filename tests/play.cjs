@@ -1,0 +1,45 @@
+#!/usr/bin/env node
+// Lightweight UI harness: no CSS layout, browser accessibility tree, hit-testing,
+// pointer gestures or real browser event propagation. Canvas itself is real.
+const fs=require('node:fs'), path=require('node:path'), vm=require('node:vm');
+const {createCanvas}=require('@napi-rs/canvas');
+const dist=path.join(__dirname,'../dist'), html=fs.readFileSync(path.join(dist,'index.html'),'utf8');
+const width=Number(process.env.WIDTH)||1280,height=Number(process.env.HEIGHT)||800, portrait=width<height;
+let now=0, nextId=1; const raf=new Map(), timers=new Map(), all=[]; let context, sandbox;
+const decode=s=>s.replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&#(\d+);/g,(_,n)=>String.fromCharCode(+n));
+function attrs(str){const out={}; for(const m of str.matchAll(/([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)) out[m[1].toLowerCase()]=decode(m[2]??m[3]??m[4]??''); return out;}
+class Element {
+ constructor(tag,a={}){this.tagName=tag.toUpperCase();this.attrs=a;this.children=[];this.parentNode=null;this.style={};this.hidden='hidden'in a;this.disabled='disabled'in a;this.open=false;this.value=a.value||'';this.dataset={};this.listeners={};this._text='';this._html='';for(const [k,v] of Object.entries(a))if(k.startsWith('data-'))this.dataset[k.slice(5).replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=v;all.push(this);}
+ get id(){return this.attrs.id||''} set id(v){this.attrs.id=v} get className(){return this.attrs.class||''} set className(v){this.attrs.class=v}
+ get classList(){let e=this;return {toggle(c,on){let s=new Set(e.className.split(/\s+/).filter(Boolean));if(on===undefined)on=!s.has(c);on?s.add(c):s.delete(c);e.className=[...s].join(' ');return on},add(c){this.toggle(c,true)},remove(c){this.toggle(c,false)},contains(c){return e.className.split(/\s+/).includes(c)}}}
+ setAttribute(k,v){this.attrs[k]=String(v);if(k==='hidden')this.hidden=true;if(k==='disabled')this.disabled=true} getAttribute(k){return this.attrs[k]??null} removeAttribute(k){delete this.attrs[k];if(k==='hidden')this.hidden=false;if(k==='disabled')this.disabled=false}
+ get textContent(){return this._text+this.children.map(c=>c.textContent).join('')} set textContent(v){this._text=String(v);this.children=[]}
+ get innerHTML(){return this._html} set innerHTML(v){this._html=String(v);this._text='';this.children=[];parse(this._html,this)}
+ appendChild(c){c.parentNode=this;this.children.push(c);if(sandbox&&c.id&&!Object.hasOwn(sandbox,c.id))Object.defineProperty(sandbox,c.id,{configurable:true,get:()=>document.querySelector('#'+c.id)});return c} addEventListener(n,f){(this.listeners[n]??=[]).push(f)} removeEventListener(){} dispatchEvent(e){e.target??=this;e.currentTarget=this;for(const f of this.listeners[e.type]||[])f.call(this,e);const fn=this['on'+e.type];if(typeof fn==='function')fn.call(this,e);else if(this.attrs['on'+e.type])invoke(this.attrs['on'+e.type],this,e);return true}
+ click(){if(!this.disabled)this.dispatchEvent({type:'click',detail:1,preventDefault(){},stopPropagation(){}})}
+ querySelector(s){return query(s,this)[0]||null} querySelectorAll(s){return query(s,this)}
+ get offsetLeft(){return this.tagName==='ASIDE'?(portrait?6:width-374):0} get offsetTop(){return this.tagName==='ASIDE'?(portrait?Math.floor(height*.53):80):0}
+ getBoundingClientRect(){return {left:this.offsetLeft,top:this.offsetTop,right:width,bottom:height,width:this.tagName==='ASIDE'?(portrait?width-12:352):width,height:this.tagName==='ASIDE'?(portrait?height*.47:height-100):height,x:this.offsetLeft,y:this.offsetTop}}
+ showModal(){this.open=true} close(){this.open=false} setPointerCapture(){} releasePointerCapture(){} focus(){} scrollIntoView(){}
+}
+function parse(markup,parent){const stack=[parent]; const token=/<\/?[a-zA-Z][^>]*>|[^<]+/g; for(const m of markup.matchAll(token)){const x=m[0];if(x.startsWith('</')){const tag=x.slice(2).split(/[\s>]/)[0].toUpperCase();for(let i=stack.length-1;i>0;i--)if(stack[i].tagName===tag){stack.length=i;break}}else if(x.startsWith('<')){const match=x.match(/^<([\w-]+)([\s\S]*?)\/?\s*>$/);if(!match)continue;const tag=match[1].toLowerCase();const el=new Element(tag,attrs(match[2]));stack.at(-1).appendChild(el);if(!/^(?:meta|link|input|br|hr|path|circle|img|source|area)$/.test(tag)&&!x.endsWith('/>'))stack.push(el)}else stack.at(-1)._text+=decode(x)}}
+function descendants(e){return e.children.flatMap(c=>[c,...descendants(c)])}
+function query(s,root=document){return descendants(root).filter(e=>s.split(',').some(part=>{part=part.trim();if(part.startsWith('#'))return e.id===part.slice(1);if(part.startsWith('.'))return e.classList.contains(part.slice(1));if(part.startsWith('[')){const m=part.match(/^\[([^=\]]+)(?:=["']?([^\]"']+)["']?)?\]$/);return m&&m[1] in e.attrs&&(m[2]===undefined||e.attrs[m[1]]===m[2])}return e.tagName===part.toUpperCase()}))}
+const document=new Element('document');document.documentElement=new Element('html');document.appendChild(document.documentElement);document.body=new Element('body');document.documentElement.appendChild(document.body);document.querySelector=s=>query(s)[0]||null;document.querySelectorAll=s=>query(s);document.createElement=t=>new Element(t);document.addEventListener=()=>{};
+// Ignore source of style and scripts; scripts execute below in document order.
+parse(html.replace(/<style[\s\S]*?<\/style>/gi,'').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,''),document.body);
+const cv=document.querySelector('canvas'), canvas=createCanvas(width,height);cv.getContext=(...args)=>canvas.getContext(...args);Object.defineProperties(cv,{width:{get:()=>canvas.width,set:v=>canvas.width=v},height:{get:()=>canvas.height,set:v=>canvas.height=v},clientWidth:{get:()=>width},clientHeight:{get:()=>height}});
+sandbox={console,atob,btoa,document,localStorage:{getItem(k){return this[k]??null},setItem(k,v){this[k]=String(v)}},devicePixelRatio:1,innerWidth:width,innerHeight:height,performance:{now:()=>now},matchMedia:()=>({matches:false,addEventListener(){},removeEventListener(){}}),requestAnimationFrame:f=>{let id=nextId++;raf.set(id,f);return id},cancelAnimationFrame:id=>raf.delete(id),setTimeout:(f,ms=0)=>{let id=nextId++;timers.set(id,{f,at:now+ms});return id},clearTimeout:id=>timers.delete(id),__windowListeners:{},addEventListener(n,f){(this.__windowListeners[n]??=[]).push(f)},removeEventListener(){},getComputedStyle:()=>({display:'block',visibility:'visible'}),Image:class{},Math,Date};
+sandbox.window=sandbox;sandbox.globalThis=sandbox;context=vm.createContext(sandbox);
+// Browser named-element globals, including elements inserted by innerHTML.
+for(const e of descendants(document))if(e.id&&!Object.hasOwn(sandbox,e.id))Object.defineProperty(sandbox,e.id,{configurable:true,get:()=>document.querySelector('#'+e.id)});
+function invoke(code,el,event){context.__element=el;context.__event=event;try{vm.runInContext(`(function(event){${code}\n}).call(__element,__event)`,context)}finally{delete context.__element;delete context.__event}}
+for(const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){const a=attrs(m[1]);const code=a.src?fs.readFileSync(path.join(dist,a.src),'utf8'):m[2];vm.runInContext(code,context,{filename:a.src||'inline-script'});}
+function visible(e){for(let n=e;n;n=n.parentNode)if(n.hidden||(n.tagName==='DIALOG'&&!n.open))return false;return true}
+function label(e){return (e.textContent.replace(/\s+/g,' ').trim()||e.getAttribute('aria-label')||e.getAttribute('title')||'').trim()}
+function tick(seconds){const end=now+seconds*1000;while(now<end){now=Math.min(end,now+1000/(Number(process.env.FPS)||15));for(const [id,item] of [...timers])if(item.at<=now){timers.delete(id);item.f()}const jobs=[...raf.values()];raf.clear();for(const f of jobs)f(now)}}
+if(require.main!==module){module.exports=code=>vm.runInContext(code,context);return}
+for(const arg of process.argv.slice(2)){if(arg.startsWith('wait:')){tick(Number(arg.slice(5)));continue}const buttons=query('button').filter(visible);let b=buttons.find(e=>label(e).toLowerCase()===arg.toLowerCase())||buttons.filter(e=>label(e).toLowerCase().includes(arg.toLowerCase())).sort((a,b)=>label(a).length-label(b).length)[0];if(!b)throw Error(`Button not found: ${arg}. Available: ${buttons.map(label).join(', ')}`);if(b.disabled)throw Error(`Button disabled: ${arg}`);b.dispatchEvent({type:'pointerdown',pointerId:1,isPrimary:true,button:0,detail:1,preventDefault(){},stopPropagation(){}});b.click();for(const f of sandbox.__windowListeners?.pointerup||[])f({type:'pointerup'})}
+console.log('Visible buttons:',query('button').filter(visible).map(e=>`${label(e)}${e.disabled?' [disabled]':''}`).join(' | '));
+for(const id of ['ridebar','hud','transport','readout','result','scenery','trainMode','speedToggle','pauseBtn','elapsed','scrub','actions','driveMenu','hint']){const e=document.querySelector('#'+id);if(e&&visible(e))console.log(`#${id}: ${e.textContent.replace(/\s+/g,' ').trim()}`)}
+if(process.env.SHOT){fs.writeFileSync(process.env.SHOT,canvas.toBuffer('image/png'));console.log('Canvas saved:',process.env.SHOT)}
