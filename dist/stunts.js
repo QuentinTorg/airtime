@@ -47,7 +47,7 @@ function previewStunt(id,size=1){
  if(id===14){
   if(backwards)return fail('Build jumps from the forward end')
   if(size<1||size>20)return
-  const run=plan?.flightRun||simulate(points.slice(points.findIndex(p=>p[6]==='station')),false,cars,toy,profile())
+  const run=plan?.flightRun||simulate(points.slice(points.findIndex(p=>p[6]==='station')),false,cars,toy,profile(),false)
   if(run.status!=='end'||run.frames.at(-1).v<4)return fail('Add a launch before the jump')
   flightRun=run
   speed=Math.min(1500,Math.round(run.frames.at(-1).v*10))
@@ -79,6 +79,7 @@ function stuntCards(){
 // train solution. Evaluate contacts at simulation ticks, even during fast play.
 function frameAt(t){
  const raw=ride.raw
+ if(t>=raw.seconds)return raw.frames.at(-1)
  return raw.frames[Math.max(0,Math.min(raw.frames.length-1,Math.round(t*60)))]
 }
 function carPosition(s,i){
@@ -156,11 +157,13 @@ function timetable(){
  ride.audioFrames=frames
  // Keep the full track report when any train completes the course.
  let last=survivors.length?raw.seconds:Math.max(...ride.starts.map(start=>stops.get(start)-start))
- ride.frames=raw.frames.slice(0,Math.round(last*60)+1)
+ ride.frames=survivors.length?raw.frames:raw.frames.slice(0,Math.round(last*60)+1)
  ride.stopDistance=survivors.length?raw.stopDistance:ride.frames.at(-1).s
- ride.top=ride.peak=ride.lateral=0
+ ride.travelled=ride.top=ride.peak=ride.lateral=0
+ let previous=ride.frames[0].s
  for(let f of ride.frames){
-  ride.top=Math.max(ride.top,f.v);ride.peak=Math.max(ride.peak,f.g);ride.lateral=Math.max(ride.lateral,Math.abs(f.l))
+  ride.travelled+=Math.abs(f.s-previous);previous=f.s
+  ride.top=Math.max(ride.top,Math.abs(f.v));ride.peak=Math.max(ride.peak,f.g);ride.lateral=Math.max(ride.lateral,Math.abs(f.l))
  }
  ride.stats=measure({...ride,seconds:ride.frames.at(-1).t})
  $('#scrub').max=Math.ceil(ride.seconds*100)/100
@@ -178,6 +181,8 @@ function prepareTrains(){
  ride.crossings=[]
  for(let i=1;i<points.length;i++)if(points[i][10]==='cross'&&points[i-1][10]!=='cross')ride.crossings.push(lengths[i-1])
  ride.bounds=[]
+ if(ride.rearOverrun)ride.bounds.push(pointFrame(-ride.rearOverrun)[0])
+ if(ride.overrun)ride.bounds.push(pointFrame(ride.length+ride.overrun)[0])
  if(ride.status==='end'||ride.status==='miss'){
   const f=ride.frames.at(-1),v=Math.max(.5,f.v),[p,axis,right,up]=pointFrame(f.s)
   const vz=axis[2]*v,fall=(vz+Math.sqrt(vz*vz+78.48*p[2]))/9.81
@@ -222,8 +227,8 @@ function carPose(t,i){
   s+=ride.exit.v*(t-raw.seconds)
  }else if(t>raw.seconds&&raw.status!=='stall')return null
  let m=carPosition(s,i)
- if(m<0)return null
- return {pose:pointFrame(Math.min(raw.length,m)),water:points[indexAt(m)][10]==='water'}
+ if(m<0&&!ride.rearOverrun)return null
+ return {pose:pointFrame(m),water:points[indexAt(m)][10]==='water'}
 }
 function vehicles(s,first,car,fragment){
  if(!ride){
@@ -273,7 +278,7 @@ let gapSpeed=0,gapStart
 function setupGap(index){
  let prefix=route(track.slice(0,index)).filter(p=>!p[9])
  gapStart=prefix.at(-1)
- let run=simulate(prefix,false,cars,toy,profile())
+ let run=simulate(prefix,false,cars,toy,profile(),false)
  gapSpeed=run.status==='end'?Math.min(1500,Math.round(run.frames.at(-1).v*10)):0
  if(gapSpeed<40)gapSpeed=0
  let spec=track[index],old=stuntArc(gapStart,spec).at(-1),pick=spec[0],best=Infinity

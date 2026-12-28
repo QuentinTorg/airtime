@@ -12,6 +12,10 @@ function basis(p){
  return [f,V.add(r.map(k=>k*Math.cos(b)),u,-Math.sin(b)),V.add(u.map(k=>k*Math.cos(b)),r,Math.sin(b))]
 }
 function pointFrame(m){
+ if(m<0&&ride?.rearOverrun||m>lengths.at(-1)&&ride?.overrun){
+  const p=m<0?points[0]:points.at(-1),[f,r,u]=basis(p)
+  return [V.add(p,f,(m<0?m:m-lengths.at(-1))/4),f,r,u]
+ }
  let ix=indexAt(m),a=points[ix-1],b=points[ix],t=Math.min(1,Math.max(0,(m-lengths[ix-1])/(lengths[ix]-lengths[ix-1])))
  let from=basis(a),to=basis(b)
  return [a.slice(0,3).map((n,j)=>n+(b[j]-n)*t),...from.map((v,j)=>V.unit(V.add(v,V.diff(to[j],v),t)))]
@@ -25,9 +29,9 @@ function cameraFrame(s){
  let tail=(cars-1)*(profile().spacing),m=view===2?s-tail:s
  if(m<0&&simClosed)m+=lengths.at(-1)
  let flight=ride?.exit?rideClock-ride.starts[ride.focus]-ride.raw.seconds-(view===2?tail/ride.exit.v:0):-1
- let [p,f,r,u]=flight>=0?flying(flight):pointFrame(Math.max(0,m))
+ let [p,f,r,u]=flight>=0?flying(flight):pointFrame(m)
  if(view===3&&flight<0){
-  let [q,ff,rr,uu]=pointFrame(Math.max(0,s-tail-6))
+  let [q,ff,rr,uu]=pointFrame(s-tail-6)
   let eye=V.add(V.add(q,ff,-.9),uu,1.15)
   f=V.unit(V.diff(V.add(p,u,.22),eye));r=V.unit(V.cross(uu,f));u=V.cross(f,r)
   return {eye,f,r,u}
@@ -35,7 +39,7 @@ function cameraFrame(s){
  if(view===2){
   // Sit above the headrest. At dispatch the last car may still be behind
   // the station origin, so extend its tangent instead of pinning all seats together.
-  if(m<0&&flight<0)p=V.add(p,f,m/4)
+  if(m<0&&flight<0&&!ride?.rearOverrun)p=V.add(p,f,m/4)
   const eye=kit()==='hanging'?V.add(V.add(p,u,.35),r,-.36):V.add(p,u,.88)
   let ahead=f
   if(flight<0&&m>=0){
