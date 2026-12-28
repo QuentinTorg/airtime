@@ -44,12 +44,15 @@
     }
     // Exact elevation at each axle. Work against gravity uses the change in
     // the train's mean height, even when a wheel crosses several short segments.
+    function segmentAt(m){
+      let a=0,b=segments.length
+      while(b-a>1){let j=(a+b)>>1;if(segments[j].start<=m)a=j;else b=j}
+      return segments[a]
+    }
     function heightAt(m){
       if(m<=0)return vertices[0].xyz[2];
       if(m>=length)return vertices.at(-1).xyz[2];
-      let a=0,b=segments.length
-      while(b-a>1){let j=(a+b)>>1;if(segments[j].start<=m)a=j;else b=j}
-      let seg=segments[a]
+      const seg=segmentAt(m)
       return seg.a.xyz[2]+(m-seg.start)*seg.tangent[2]
     }
     function meanHeight(m){
@@ -66,6 +69,15 @@
       // the drive on the opposite endpoint.
       const endpoint=seg.a.reverse?seg.a:seg.b
       const drive=endpoint.drive,air=endpoint.kind==='air',water=endpoint.kind==='water'
+      // All engaged cars share one chain speed. Extra cars never stack thrust.
+      // Braking, launching and free flight take priority at the lead car.
+      let pulling=drive==='lift'
+      if(!drive&&!air&&!water){
+        for(let j=1;j<count&&s>=j*spacing;j++){
+          const rear=segmentAt(s-j*spacing)
+          if((rear.a.reverse?rear.a:rear.b).drive==='lift'){pulling=true;break}
+        }
+      }
       if(air){
         frame.g=frame.l=0
         // Changed upstream speed can miss the original receiver.
@@ -87,9 +99,9 @@
         // descent, and a launch never caps gravity-driven speed.
         if(drive==='brake'&&free>6){nextV=Math.max(6,free-5*DT);active='brake'}
         if(drive==='launch'&&free<limit){nextV=Math.max(nextV,Math.min(limit,v+launch*DT));active='launch'}
-        if(drive==='lift'||drive==='station'){
-          let floor=drive==='lift'?5:6
-          if(free<floor){nextV=Math.min(floor,v+2*DT);active=drive}
+        if(pulling||drive==='station'){
+          const floor=pulling?4.5:6
+          if(free<floor){nextV=Math.min(floor,v+2*DT);active=pulling?'lift':drive}
         }
       }
       frame.drive=air?'air':water?'water':active;frame.accel=(nextV-v)/DT

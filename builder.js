@@ -10,6 +10,7 @@ const types={
  single:{name:'Single rail',spacing:2.3,roll:.1,drag:.0018,launch:10,limit:28}
 }
 let outdoor='steel'
+function trainLength(n){return Number.isInteger(n)&&n>=1&&n<=8?n:4}
 function kit(){return toy?'toy':outdoor}
 function profile(){return types[kit()]}
 function useType(name){toy=name==='toy';outdoor=['wood','single','hanging'].includes(name)?name:'steel'}
@@ -165,5 +166,5 @@ function openMenu(){
 function restore(i){
  let saved=JSON.parse(localStorage.getItem('airtime.shelf')||'[]')[i]
  if(!saved)return
- stash();menu.close();useType(saved.toy?'toy':saved.kit);cars=saved.cars||4;backwards=false;designName=saved.name||'Untitled';turn=grade=bank=0;drive='';guide=false;commit(saved.t);fit()
+ stash();menu.close();useType(saved.toy?'toy':saved.kit);cars=trainLength(saved.cars);backwards=false;designName=saved.name||'Untitled';turn=grade=bank=0;drive='';guide=false;commit(saved.t);fit()
 }

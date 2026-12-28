@@ -28,6 +28,45 @@ function play(){
  }
  playback=requestAnimationFrame(step)
 }
+// A repeatable camera path, independent of playback speed and render rate.
+// Ease out to a whole-course orbit between trains, even when scrubbing.
+function cinemaFrame(){
+ const t=rideClock,start=ride.starts[ride.focus],elapsed=t-start
+ const end=ride.stops.get(start)??start+ride.raw.seconds
+ const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
+ const phase=elapsed%16
+ let handoff=start
+ for(let i=0;i<ride.focus;i++){
+  const other=ride.starts[i]
+  handoff=Math.max(handoff,ride.stops.get(other)??other+ride.duration)
+ }
+ const blend=smooth((phase-1.2)/3.6)*smooth((15-phase)/3.6)*
+  smooth((end-t)/2.8)*smooth((t-handoff)/2.8)
+ angle=ride.cinemaAngle+(reduced.matches?0:t*.135)
+ pitch=.72-.19*blend
+ const [wide,x,y]=bounds()
+ S=wide;X=x;Y=y
+ if(!blend)return
+
+ // Average the car centers, including the tail wrapping across the station.
+ // A little look-ahead leaves space in front without whipping around bends.
+ const f=frameAt(elapsed),span=(cars-1)*profile().spacing
+ let u=0,v=0
+ for(let i=0;i<cars;i++){
+  const p=atDistance(carPosition(f.s,i))
+  const [px,py]=proj(p)
+  u+=px;v+=py
+ }
+ const ahead=proj(atDistance(Math.min(ride.raw.length,f.s+Math.min(5,f.v*.24))))
+ u=.86*u/cars+.14*ahead[0]
+ v=.86*v/cars+.14*ahead[1]-.22
+ const height=Math.max(90,H-178),size=Math.min(A-30,height)
+ const close=Math.max(wide,size/(5.2+span/4))
+ // Blend in screen space to keep the train visible throughout the zoom.
+ S=wide*Math.pow(close/wide,blend)
+ X=(x+u*wide)*(1-blend)+A*.5*blend-u*S
+ Y=(y+v*wide)*(1-blend)+(60+height*.5)*blend-v*S
+}
 function showFrame(){
  let f=currentFrame(),end=rideClock>=ride.seconds
  ride.focus=focusAt(rideClock)
@@ -48,7 +87,7 @@ function showFrame(){
  $('#pauseBtn').textContent=end?'Replay':paused?'Play':'Pause'
  $('#rideBtn').textContent=cameras[view]
  if(analysisOpen&&$('#cursor')){let x=300*rideClock/ride.seconds;$('#cursor').setAttribute('x1',x);$('#cursor').setAttribute('x2',x)}
- if(view===4){angle=.49+rideClock*.22;pitch=.62;[S,X,Y]=bounds()}
+
  $('#result').hidden=!end||analysisOpen
  if(end){
  let msg={limit:'Time limit',complete:'Circuit complete',stall:liftRange()?'Stalled on the climb':'Stalled · Try a launch',end:'Off the rails',miss:'Missed landing',collision:'Train collision'}[ride.status]
@@ -72,6 +111,7 @@ function scrubTo(s){
 function speedUp(){rate=rate===1?2:rate===2?4:rate===4?.5:1;$('#speedToggle').textContent=rate+'×';if(!paused){lastTick=performance.now();startSound()}}
 function switchSeat(){if(analysisOpen)toggleAnalysis();setView((view+1)%5)}
 function editAgain(){
+ if(view===4){angle=ride.cinemaAngle;pitch=ride.cinemaPitch}
  stopSound();cancelAnimationFrame(playback);ride=null;seat=false;view=heat=0;analysisOpen=false;$('#report').hidden=true;refresh()
  panel.hidden=false;direct.hidden=false;tools.hidden=false;$('#brand').hidden=false;$('#camera').hidden=false
  $('#ridebar').hidden=true;$('#hud').hidden=true;$('#result').hidden=true

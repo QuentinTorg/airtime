@@ -185,6 +185,7 @@ function draw(){
  
  c.lineJoin='round';c.lineCap='round'
  if(ride){
+  if(view===4)cinemaFrame()
   scene(seat,currentFrame().s,null)
   if(!seat&&rideClock>=ride.seconds&&['end','miss','collision','stall'].includes(ride.status)){
    const p=ride.status==='collision'?ride.contact:ride.status==='end'?ride.bounds.at(-1):atDistance(ride.stopDistance)
