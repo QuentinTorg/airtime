@@ -8,7 +8,7 @@ function startRun(){
  let closed=match(tip)
  simPath=points;simClosed=closed
  let ordered=route(track,false),i=ordered.findIndex(p=>p[6]==='station')
- points=ordered.slice(i)
+ points=closed?ordered.slice(i):ordered
  if(closed&&i)points.push(...ordered.slice(1,i+1))
  lengths=[0];for(let j=1;j<points.length;j++)lengths.push(lengths.at(-1)+4*Math.hypot(...points[j].slice(0,3).map((v,k)=>v-points[j-1][k])))
  heat=0;analysisOpen=false;view=0
@@ -57,7 +57,7 @@ function cinemaFrame(){
   const [px,py]=proj(p)
   u+=px;v+=py
  }
- const ahead=proj(atDistance(Math.min(ride.raw.length,f.s+Math.min(5,f.v*.24))))
+ const ahead=proj(atDistance(Math.min(ride.raw.length,f.s+Math.max(-5,Math.min(5,f.v*.24)))))
  u=.86*u/cars+.14*ahead[0]
  v=.86*v/cars+.14*ahead[1]-.22
  const height=Math.max(90,H-178),size=Math.min(A-30,height)
@@ -91,8 +91,9 @@ function showFrame(){
  $('#result').hidden=!end||analysisOpen
  if(end){
  let msg={limit:'Time limit',complete:'Circuit complete',stall:liftRange()?'Stalled on the climb':'Stalled · Try a launch',end:'Off the rails',miss:'Missed landing',collision:'Train collision'}[ride.status]
+ if(ride.status==='stall'&&ride.shuttle)msg=({station:'Back at station',lift:'Held by lift',buffer:'End of return track',settled:'Settled'})[ride.rest]+' · '+ride.reversals+(ride.reversals===1?' reversal':' reversals')
  if(ride.crashes.length&&ride.status!=='collision')msg+=' · '+ride.crashes.length+' collision'+(ride.crashes.length===1?'':'s')
- $('#result').innerHTML='<b>'+msg+'</b><br>'+Math.round(ride.top*3.6)+' km/h peak · '+ride.peak.toFixed(1)+' G max · '+Math.round(ride.stopDistance)+' m'+(ride.lateral>.1?'<br>'+ride.lateral.toFixed(1)+' G sideways':'')+(ride.status==='miss'?'<button onclick="tuneMiss()">Retune jump</button>':'')+(ride.status==='stall'&&liftRange()?'<button onclick="fixLift()">Add lift &amp; retry</button>':'')
+ $('#result').innerHTML='<b>'+msg+'</b><br>'+Math.round(ride.top*3.6)+' km/h peak · '+ride.peak.toFixed(1)+' G max · '+Math.round(ride.shuttle?ride.travelled:ride.stopDistance)+' m'+(ride.lateral>.1?'<br>'+ride.lateral.toFixed(1)+' G sideways':'')+(ride.status==='miss'?'<button onclick="tuneMiss()">Retune jump</button>':'')+(ride.status==='stall'&&!ride.shuttle&&liftRange()?'<button onclick="fixLift()">Add lift &amp; retry</button>':'')
  }
  draw()
 }

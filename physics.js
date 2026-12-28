@@ -5,7 +5,7 @@
   const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
   const unit = a => { const n = Math.hypot(...a); return n ? a.map(x => x/n) : [1,0,0]; };
   const lerp = (a,b,t) => a + (b-a)*t;
-  function simulate(points, closed, count=1, toy=false, type) {
+  function simulate(points, closed, count=1, toy=false, type, recatch=true) {
     const {spacing,roll,drag,launch,limit}=type||{spacing:toy?2.3:2.8,roll:toy?.16:.12,drag:toy?.0024:.002,launch:8,limit:24}
     const vertices = [];
     for (const p of points || []) {
@@ -33,6 +33,7 @@
     }
     let idx=0;
     function sample(s,v,t) {
+      while (idx>0 && s<segments[idx].start) idx--;
       while (idx < segments.length-1 && s >= segments[idx].start+segments[idx].len) idx++;
       const seg=segments[idx], f=Math.max(0,Math.min(1,(s-seg.start)/seg.len));
       const tangent=seg.tangent, horizontal=Math.hypot(tangent[0],tangent[1]);
@@ -49,18 +50,27 @@
       while(b-a>1){let j=(a+b)>>1;if(segments[j].start<=m)a=j;else b=j}
       return segments[a]
     }
+    // Continue the last tangent into open air only when the train falls
+    // back onto the very same rail. The builder can still sample takeoff.
+    const verticalEnd=recatch&&!closed&&vertices.at(-1).pitch===Math.PI/2
+    const verticalStart=recatch&&!closed&&vertices[0].reverse&&vertices[0].pitch===-Math.PI/2
     function heightAt(m){
-      if(m<=0)return vertices[0].xyz[2];
-      if(m>=length)return vertices.at(-1).xyz[2];
+      if(m<=0)return vertices[0].xyz[2]-(verticalStart?m:0);
+      if(m>=length)return vertices.at(-1).xyz[2]+(verticalEnd?m-length:0);
       const seg=segmentAt(m)
       return seg.a.xyz[2]+(m-seg.start)*seg.tangent[2]
     }
+    // Open shuttles can have a second spike behind the launch station.
+    // Dispatch from the station and only use that track on the return.
+    const station=segments.find(seg=>seg.a.drive==='station')
+    const origin=!closed&&vertices[0].reverse&&station?station.start:0
+    let returning=false
     function meanHeight(m){
       let z=0
-      for(let j=0;j<count;j++)z+=heightAt(m-j*spacing)
+      for(let j=0;j<count;j++)z+=heightAt(returning?m-j*spacing:Math.max(origin,m-j*spacing))
       return z/count
     }
-    let t=0,s=0,v=6,peak=0,status='end'; const frames=[];
+    let t=0,s=origin,v=6,peak=0,status='end'; const frames=[];
     for (let step=0;step<60*600;step++) {
       const frame=sample(s,v,t); frames.push(frame);
       if (s>=length-1e-9) { status=closed?'complete':'end'; break; }
@@ -73,7 +83,7 @@
       // Braking, launching and free flight take priority at the lead car.
       let pulling=drive==='lift'
       if(!drive&&!air&&!water){
-        for(let j=1;j<count&&s>=j*spacing;j++){
+        for(let j=1;j<count&&s-origin>=j*spacing;j++){
           const rear=segmentAt(s-j*spacing)
           if((rear.a.reverse?rear.a:rear.b).drive==='lift'){pulling=true;break}
         }
@@ -111,22 +121,77 @@
       else {s+=ds; t+=DT; v=nextV;}
     }
     if(frames.at(-1).s<length-1e-9&&status==='end')status='limit'
-    let stopDistance=s
+    const stopDistance=s
+    let reversals=0,rest='',overrun=0,rearOverrun=0
+    const takeoff=verticalEnd&&status==='end'
+    if(takeoff)status='stall'
     if(status==='stall'){
-      let speed=0
-      for(let n=0;n<240&&s>.02;n++){
-        while(idx>0&&segments[idx].start>s)idx--
-        if((segments[idx].a.reverse?segments[idx].a:segments[idx].b).drive==='lift')break
-        let back=Math.min(s,Math.max(.001,speed*DT))
-        let grade=(meanHeight(s)-meanHeight(s-back))/back
-        speed=Math.max(0,speed+DT*(GRAVITY*grade-roll-drag*speed*speed))
-        if(speed<1e-4)break
-        s=Math.max(0,s-DT*speed);t+=DT
-        while(idx>0&&segments[idx].start>s)idx--
-        frames.push(sample(s,-speed,t))
+      // A dispatch is one-shot. Once the train rolls back it coasts across
+      // launches and the station. Chain dogs still prevent backward motion.
+      returning=true
+      const tail=(count-1)*spacing
+      const stopAt=station?Math.min(s,tail+1,origin+11):0
+      let approach=stopAt
+      if(station&&!origin)for(const seg of segments){
+        if(Math.abs(seg.tangent[2])>1e-6)break
+        approach=seg.start+seg.len
       }
+      const endpoint=seg=>seg.a.reverse?seg.a:seg.b
+      let direction=1,travel=0
+      if(!takeoff)v=0
+      while(frames.length<60*600){
+        const frame=frames.at(-1)
+        const tailFlying=verticalStart&&s<=tail
+        const airborne=tailFlying||verticalEnd&&s>=length
+        const lead=endpoint(segmentAt(s))
+        let chain=false
+        for(let j=0;j<count;j++){
+          if(s-j*spacing<length&&endpoint(segmentAt(Math.max(0,s-j*spacing))).drive==='lift'){chain=true;break}
+        }
+        const water=lead.kind==='water',braking=lead.drive==='brake'&&Math.abs(v)>6
+        const resistance=airborne?0:roll+drag*v*v+(water?.007*v*v:0)+(braking?5:0)
+        const h=meanHeight(s)
+        // Signed predictor/corrector. Static friction holds a level train,
+        // but at a crest gravity can start it moving in either direction.
+        let next=v
+        for(let pass=0;pass<2;pass++){
+          const ds=(v+next)*DT/2
+          const gravity=tailFlying?GRAVITY:airborne?-GRAVITY:Math.abs(ds)<1e-7
+            ?GRAVITY*(meanHeight(s-.001)-meanHeight(s+.001))/.002
+            :GRAVITY*(h-meanHeight(s+ds))/ds
+          const free=v+gravity*DT
+          next=Math.sign(free)*Math.max(0,Math.abs(free)-resistance*DT)
+        }
+        // Ease into the station brakes only when there is no rear track.
+        const remaining=s-stopAt
+        const catching=station&&!origin&&v<0&&s<=approach&&remaining>0&&v*v>=2*4*remaining
+        if(catching)next=Math.min(0,v+v*v*DT/(2*remaining))
+        if(chain&&next<0){rest='lift';break}
+        if(Math.abs(next)<1e-6&&Math.abs(v)<1e-6){rest='settled';break}
+        if(next*direction<0){
+          // Suppress sub-millimetre chatter at a sampled valley bottom.
+          if(reversals&&travel<.002){rest='settled';break}
+          direction=-direction;reversals++;travel=0
+        }
+        let ds=(v+next)*DT/2
+        if(!verticalStart&&(s+ds<=stopAt||catching&&next===0)&&ds<0){ds=stopAt-s;next=0;rest=origin?'buffer':'station'}
+        if(!verticalEnd&&s+ds>=length){ds=length-s;next=0;rest='buffer'}
+        frame.drive=airborne?'air':water?'water':braking||catching?'brake':''
+        if(airborne)frame.g=frame.l=0
+        frame.accel=(next-v)/DT
+        s+=ds;travel+=Math.abs(ds);t+=DT;v=next
+        overrun=Math.max(overrun,s-length)
+        if(verticalStart)rearOverrun=Math.max(rearOverrun,tail-s)
+        const f=sample(s,v,t)
+        if(s>length||verticalStart&&s<tail)f.g=f.l=0
+        frames.push(f);peak=Math.max(peak,f.g)
+        if(rest)break
+      }
+      if(!rest)status='limit'
+      else frames.at(-1).v=0
     }
-    return {frames,status,peak,seconds:t,length,stopDistance};
+    const shuttle=takeoff||reversals>1||reversals&&segmentAt(stopDistance).tangent[2]>.9999
+    return {frames,status,peak,seconds:t,length,stopDistance,origin,reversals,rest,overrun,rearOverrun,shuttle:!!shuttle};
   }
   root.simulate=simulate;
   if (typeof module !== 'undefined' && module.exports) module.exports={simulate};

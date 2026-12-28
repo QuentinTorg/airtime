@@ -1,5 +1,6 @@
 // Shared 3D path. The editor uses parallel projection, the front car uses a perspective lens.
 function atDistance(m){
+ if(m<0&&ride?.rearOverrun||m>lengths.at(-1)&&ride?.overrun)return pointFrame(m)[0]
  m=Math.min(lengths.at(-1),Math.max(0,m))
  let lo=0,hi=points.length-1
  while(hi-lo>1){let k=(lo+hi)>>1;if(lengths[k]<m)lo=k;else hi=k}

@@ -192,7 +192,7 @@ function draw(){
  if(ride){
   if(view===4)cinemaFrame()
   scene(seat,currentFrame().s,null)
-  if(!seat&&rideClock>=ride.seconds&&['end','miss','collision','stall'].includes(ride.status)){
+  if(!seat&&rideClock>=ride.seconds&&!(ride.status==='stall'&&ride.shuttle)&&['end','miss','collision','stall'].includes(ride.status)){
    const p=ride.status==='collision'?ride.contact:ride.status==='end'?ride.bounds.at(-1):atDistance(ride.stopDistance)
    if(p){
     let [x,y]=projectPoint(p)
