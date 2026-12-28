@@ -1,5 +1,5 @@
 // Parametric elements are sampled in their local frame. Pitch stays continuous through vertical.
-const elements=['','Loop','Corkscrew','Barrel roll','Helix up','Helix down','Vertical drop','Immelmann','Dive loop','Zero-G roll','Airtime hill','S-bend','Half loop ↑','Half loop ↓','Jump','Crossover','Splash zone','Switch']
+const elements=['','Loop','Corkscrew','Barrel roll','Helix up','Helix down','Vertical drop','Immelmann','Dive loop','Zero-G roll','Airtime hill','S-bend','Half loop ↑','Half loop ↓','Jump','Crossover','Splash zone','Switch','Half roll','Half loop ↑','Half loop ↓']
 const TAU=2*Math.PI
 function shape(id,t){
  let a=t*TAU,e=t*t*(3-2*t),q=TAU*e,k=Math.sin(a),h=1-Math.cos(a),w=Math.sin(Math.PI*t)**2
@@ -51,7 +51,7 @@ function tiltedScrew(p,mirror,power){
   return [p[0]+x*Math.cos(a)-y*Math.sin(a),p[1]+x*Math.sin(a)+y*Math.cos(a),p[2]+z,a+yaw,p[4],bank,power,tilt]
  })
 }
-function followsSlope(id){return id===2||id===3||id===9}
+function followsSlope(id){return id===2||id===3||id===9||id===18}
 // Bend the zero-G hill in the plane of the approach. Its ends remain
 // tangent to the selected grade, including on diagonal and vertical track.
 function tiltedHill(p,mirror,power){
@@ -66,6 +66,25 @@ function tiltedHill(p,mirror,power){
  })
 }
 function specialArc(p,id,mirror=1,power=''){
+ const base=rollBase(p)
+ if(id===19||id===20){
+  // Follow the circular arc without twisting. At the exit, reversing the
+  // heading and flipping the bank represents the same continuous frame.
+  const [x,y,z,a]=p,sign=id===19?1:-1,step=stride(a)
+  return Array.from({length:64},(_,i)=>{
+   if(i===63)return [x,y,z+sign*4,a+Math.PI,0,base?0:Math.PI,power,0]
+   const t=(i+1)*Math.PI/64,m=2*step*Math.sin(t)
+   return [x+m*Math.cos(a),y+m*Math.sin(a),z+sign*2*(1-Math.cos(t)),a,0,base,power,Math.atan2(sign*Math.sin(t),step*Math.cos(t))]
+  })
+ }
+ const arc=uprightArc(p,id===18?3:id,mirror,power)
+ if(id===18||base)for(const [i,q] of arc.entries()){
+  q[5]=base+q[5]*(id===18?.5:1)
+  if(i===arc.length-1)q[5]=id===18?(base?0:Math.PI):base
+ }
+ return arc
+}
+function uprightArc(p,id,mirror,power){
  if(id===9&&p[4])return tiltedHill(p,mirror,power)
  if(id===3&&p[4]){
   const [,,,a,g]=p,step=stride(a),vertical=Math.abs(g)===3
@@ -101,7 +120,7 @@ function mirrorPoint(p){const q=[p[0],p[1],p[2],p[3]+Math.PI,-p[4],-p[5],p[6],p[
 function pieceArc(p,spec){
  let [d,g,b,unit,id]=spec
  if(id===17)return switchArc(p,d)
- if(id>=14)return stuntArc(p,spec)
+ if(id>=14&&id<=16)return stuntArc(p,spec)
  return id?specialArc(p,id,d||1,unit):extend(p,d,g,b*Math.PI/6,unit)
 }
 function route(t,reverse=false,check=false){
@@ -111,7 +130,7 @@ function route(t,reverse=false,check=false){
   let spec=t[i],branch=ends[k],last=branch.at(-1)
   if(spec[4]===14){
    if(k||last[4]===3&&spec[6]/10<=spec[0]*.16*9.81)return null
-  }else if(spec[4]&&(last[4]&&!followsSlope(spec[4])||last[5]))return null
+  }else if(spec[4]&&(last[4]&&!followsSlope(spec[4])||Math.abs(bankTrim(last))>1e-6||inverted(last)&&[15,16].includes(spec[4])))return null
   if(spec[4]===16&&last[2]>1.5)return null
   if(!spec[4]&&(Math.abs(last[4])===3||Math.abs(spec[1])===3)&&(spec[0]||last[4]*spec[1]<0))return null
   let arc=pieceArc(last,spec)
@@ -136,10 +155,10 @@ function route(t,reverse=false,check=false){
 }
 function previewElement(id,sign=1,slope=plan?.element===id?plan.slope:tip[4]){
  if(id===17)return previewSwitch(sign)
- if(id>=14)return previewStunt(id,sign)
+ if(id>=14&&id<=16)return previewStunt(id,sign)
  let extra=[],specs=[],p=tip
  const g=followsSlope(id)?slope:0
- if(p[4]!==g||p[5]){
+ if(p[4]!==g||Math.abs(bankTrim(p))>1e-6){
   if((Math.abs(p[4])===3||Math.abs(g)===3)&&p[4]*g<0){
    extra.push(...extend(p,0,0));p=extra.at(-1);specs.push([0,0,0,''])
   }
@@ -148,9 +167,10 @@ function previewElement(id,sign=1,slope=plan?.element===id?plan.slope:tip[4]){
  let arc=specialArc(p,id,sign,drive)
  extra.push(...arc);specs.push([sign,0,0,drive,id])
  let reason=obstruction(points,extra)
- if(reason){if(plan){say(reason);return}$('#elementHint').textContent=extra.some(p=>p[2]<.24)?'Climb higher first':reason;return}
+ if(reason){if(plan||!$('#elementDialog').open){say(reason);return}$('#elementHint').textContent=extra.some(p=>p[2]<.24)?'Climb higher first':reason;return}
  $('#elementDialog').close()
- plan={pieces:specs,path:extra,element:id,sign,slope:g};ui();fit()
+ const note=inverted(arc.at(-1))?'Exits inverted':inverted(tip)?'Exits upright':''
+ plan={pieces:specs,path:extra,element:id,sign,slope:g,note};ui();fit()
 }
 // Draw the rail frames used by the ride camera, with a wider gauge for small icons.
 function trackIcon(id,slope=0,sign=1){
@@ -182,16 +202,21 @@ function trackIcon(id,slope=0,sign=1){
  return '<svg class="trackIcon" aria-hidden="true" viewBox="0 0 100 56" fill="none" stroke-linecap="round">'+strokes+'<circle cx="'+x+'" cy="'+y+'" r="3.5" fill="#0a9b80" stroke="white" stroke-width="1.3"/></svg>'
 }
 function twistOptions(id,sign){
- const up=id===12||id===7
- if(!up&&id!==13&&id!==8)return ''
+ if(id===3||id===18){
+  return '<div class="row twistOptions">'+[[18,'180°'],[3,'360°']].map(([piece,label])=>
+   '<button class="'+(id===piece?'active':'')+'" aria-pressed="'+(id===piece)+'" onclick="previewElement('+piece+','+sign+','+plan.slope+')">'+trackIcon(piece,plan.slope,sign)+label+'</button>').join('')+'</div>'
+ }
+ const up=id===12||id===7||id===19
+ if(!up&&id!==13&&id!==8&&id!==20)return ''
  const choices=up?[[12,'Twist during'],[7,'Twist after']]:[[13,'Twist during'],[8,'Twist before']]
+ choices.unshift([up?19:20,inverted(tip)?'Upright':'Invert'])
  return '<div class="row twistOptions" role="group" aria-label="Twist timing">'+choices.map(([piece,label])=>
   '<button class="'+(piece===id?'active':'')+'" aria-pressed="'+(piece===id)+'" onclick="previewElement('+piece+','+sign+')">'+trackIcon(piece,0,sign)+label+'</button>'
  ).join('')+'</div>'
 }
 function catalog(){
  let html=stuntCards()+'<button onclick="previewSwitch()"><svg aria-hidden="true" viewBox="0 0 100 50" stroke-width="5" fill="none" stroke-linecap="round"><path d="M6 25 C25 25 25 8 50 8 S75 25 94 25" stroke="currentColor"/><path d="M6 25 C25 25 25 42 50 42 S75 25 94 25" stroke="#ff8848"/></svg>Switch</button>'
- for(const id of [1,12,13,2,3,9,7,8]){
+ for(const id of [1,12,13,2,3,18,9,7,8]){
   html+='<button onclick="previewElement('+id+')">'+trackIcon(id,followsSlope(id)?tip[4]:0)+elements[id]+'</button>'
  }
  $('#elementList').innerHTML=html;$('#elementHint').textContent='';$('#elementDialog').showModal()
@@ -209,7 +234,7 @@ function switchArc(start,style){
   const t=Math.max(0,Math.min(1,(m-4)/6))
   const roll=style===3&&t<1?TAU*t*t*(3-2*t):0
   function lane(k){
-   const p=[x+scale*(m*Math.cos(a)-k*lateral*Math.sin(a)),y+scale*(m*Math.sin(a)+k*lateral*Math.cos(a)),z,a+k*yaw,0,k*roll,'']
+   const p=[x+scale*(m*Math.cos(a)-k*lateral*Math.sin(a)),y+scale*(m*Math.sin(a)+k*lateral*Math.cos(a)),z,a+k*yaw,0,rollBase(start)+k*roll,'']
    if(roll)p[7]=0
    p[10]='switch'
    return p
@@ -220,7 +245,7 @@ function switchArc(start,style){
  })
 }
 function previewSwitch(style=1){
- const lead=tip[4]||tip[5]?extend(tip,0,0):[],pieces=lead.length?[[0,0,0,'']]:[]
+ const lead=tip[4]||Math.abs(bankTrim(tip))>1e-6?extend(tip,0,0):[],pieces=lead.length?[[0,0,0,'']]:[]
  const path=lead.concat(switchArc(lead.at(-1)||tip,style))
  const reason=obstruction(points,path)
  if(reason){if(plan)say(reason);else $('#elementHint').textContent=reason;return}

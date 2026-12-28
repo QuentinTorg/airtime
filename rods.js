@@ -46,7 +46,23 @@ function supportClearance(path){
  clearanceCache.set(path,clear)
  return clear
 }
+// Inverted runs need the crossbar on the spine side, above the riders.
+// Only emit a complete frame after checking both legs against nearby rails.
+function overheadPost(p,clear,emit,color,cap,w=.05){
+ const mid=offset(p,0,-.22)
+ for(const width of [.73,1.05,1.4]){
+  const ends=[-width,width].map(k=>V.add(mid,[-Math.sin(p[3]),Math.cos(p[3]),0],k))
+  const feet=ends.map(([x,y])=>[x,y,.02])
+  if(!clear(...ends,w,null,.94)||feet.some((f,i)=>!clear(f,ends[i],w,null,.94)))continue
+  for(let i=0;i<2;i++)emit(feet[i],ends[i],w,color)
+  emit(...ends,w,cap)
+  emit(mid,offset(p,0,-.09),w,cap)
+  break
+ }
+}
+function invertedRun(p){return inverted(p)&&p[7]==null&&(!p[10]||p[10]==='switch')}
 function steelPost(path,p){
+ if(invertedRun(p))return false
  if(p[7]!=null&&p[10]!=='slope')return false
  let bottom=[p[0],p[1],0],mid=offset(p,0,-.1),clear=supportClearance(path)
  return clear(bottom,mid,.055,null,.94)&&clear(bottom,[p[0],p[1],.08],.135,null,.94)
@@ -83,6 +99,7 @@ function assembleRig(path,emit,socket){
  for(let i=0;i<path.length;i+=step){
   let p=path[i],top=p[2]-.205
   if(p[10]==='air'||p[10]==='water'||p[10]==='cross'||p[7]!=null&&Math.abs(p[7])>.18||top<.06){last=null;continue}
+  if(invertedRun(p)){overheadPost(p,clear,rod,steel,blue,.028);last=null;continue}
   // Skip the whole bay if a lower train would pass through a leg.
 
   let n=Math.min(12,Math.max(1,Math.round(top/1.38)))
@@ -177,6 +194,11 @@ function hangingRig(path,emit){
   const clear=supportClearance(path),beams=[]
   for(let i=0;i<path.length;i+=16){
    const p=path[i]
+   if(invertedRun(p)){
+    const rail=offset(p,0,.76),foot=[rail[0],rail[1],0]
+    if(clear(foot,rail,.05))beams.push([foot,rail,.05,'#28435d'])
+    continue
+   }
    if(p[10]==='air'||p[10]==='cross'||basis(p)[2][2]<.62)continue
    const crown=offset(p,0,.81)
    for(const k of [1,-1,1.45,-1.45]){
@@ -203,6 +225,10 @@ function timberRig(path,emit){
   let last=null
   for(let i=0;i<path.length;i+=path.length>2400?12:6){
    const p=path[i]
+   if(invertedRun(p)){
+    if(i%12===0)overheadPost(p,clear,(...b)=>beams.push(b),'#935330','#d69958')
+    last=null;continue
+   }
    if(p[10]==='air'||p[10]==='cross'||p[10]==='water'||p[2]<.29||basis(p)[2][2]<.62){last=null;continue}
    const n=Math.min(16,Math.max(1,Math.round(p[2]/1.14)))
    const at=(k,j)=>{
@@ -239,6 +265,10 @@ function bridgeRig(path,emit){
   const beams=[],clear=supportClearance(path)
   for(let i=0;i<path.length;i+=8){
    const p=path[i]
+   if(invertedRun(p)){
+    if(i%16===0)overheadPost(p,clear,(...b)=>beams.push(b),'#425d6a','#70919f')
+    continue
+   }
    if((p[7]!=null&&p[10]!=='slope')||steelPost(path,p))continue
    framedPost(offset(p,0,-.1),clear,(...beam)=>beams.push(beam),false)
   }
