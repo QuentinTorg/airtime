@@ -183,15 +183,15 @@ function showElement(candidate){
  $('#hint').hidden=true;dialog.close()
  plan=candidate;ui();fit()
 }
-// Keep each original instruction intact. Columns correspond to no twist,
-// a twist inside the loop, and a twist on the adjoining straight.
-const halfLoops=[[19,12,7],[20,13,8]]
+// The separate rolls (7 and 8) remain readable in saved designs only.
+const halfLoops=[[19,12],[20,13]]
 function chooseHalfLoop(direction=inverted(tip)?1:0,column=0,sign=1){
- // Opening a group must still work if only one of its variants fits.
+ // Keep an explicit direction change on the selected twist setting.
+ if(plan)return previewElement(halfLoops[direction][column],sign)
  let first
- for(const side of plan?[direction]:[direction,1-direction]){
-  for(const i of new Set([column,0,1,2])){
-   const option=elementProposal(halfLoops[side][i],sign,0)
+ for(const side of [direction,1-direction]){
+  for(const id of halfLoops[side]){
+   const option=elementProposal(id,sign,0)
    first??=option
    if(!option.reason)return showElement(option)
   }
@@ -238,7 +238,7 @@ function twistOptions(id,sign){
  const direction=['↑ Up','↓ Down'].map((label,i)=>
   '<button class="'+(side===i?'active':'')+'" aria-pressed="'+(side===i)+'" onclick="chooseHalfLoop('+i+','+column+','+sign+')">'+label+'</button>'
  ).join('')
- const labels=[inverted(tip)?'Upright':'Invert','Twist during',side?'Twist before':'Twist after']
+ const labels=[inverted(tip)?'Upright':'Invert','Twist during']
  const choices=halfLoops[side].map((piece,i)=>
   '<button class="'+(piece===id?'active':'')+'" aria-pressed="'+(piece===id)+'" onclick="previewElement('+piece+','+sign+')">'+trackIcon(piece,0,sign)+labels[i]+'</button>'
  ).join('')
