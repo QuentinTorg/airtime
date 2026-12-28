@@ -156,6 +156,9 @@ function route(t,reverse=false,check=false){
 function previewElement(id,sign=1,slope=plan?.element===id?plan.slope:tip[4]){
  if(id===17)return previewSwitch(sign)
  if(id>=14&&id<=16)return previewStunt(id,sign)
+ showElement(elementProposal(id,sign,slope))
+}
+function elementProposal(id,sign,slope){
  let extra=[],specs=[],p=tip
  const g=followsSlope(id)?slope:0
  if(p[4]!==g||Math.abs(bankTrim(p))>1e-6){
@@ -166,11 +169,34 @@ function previewElement(id,sign=1,slope=plan?.element===id?plan.slope:tip[4]){
  }
  let arc=specialArc(p,id,sign,drive)
  extra.push(...arc);specs.push([sign,0,0,drive,id])
- let reason=obstruction(points,extra)
- if(reason){if(plan||!$('#elementDialog').open){say(reason);return}$('#elementHint').textContent=extra.some(p=>p[2]<.24)?'Climb higher first':reason;return}
- $('#elementDialog').close()
+ const reason=obstruction(points,extra)
  const note=inverted(arc.at(-1))?'Exits inverted':inverted(tip)?'Exits upright':''
- plan={pieces:specs,path:extra,element:id,sign,slope:g,note};ui();fit()
+ return {pieces:specs,path:extra,element:id,sign,slope:g,note,reason}
+}
+function showElement(candidate){
+ const dialog=$('#elementDialog')
+ if(candidate.reason){
+  if(plan||!dialog.open)say(candidate.reason)
+  else $('#elementHint').textContent=candidate.path.some(p=>p[2]<.24)?'Climb higher first':candidate.reason
+  return
+ }
+ $('#hint').hidden=true;dialog.close()
+ plan=candidate;ui();fit()
+}
+// Keep each original instruction intact. Columns correspond to no twist,
+// a twist inside the loop, and a twist on the adjoining straight.
+const halfLoops=[[19,12,7],[20,13,8]]
+function chooseHalfLoop(direction=inverted(tip)?1:0,column=0,sign=1){
+ // Opening a group must still work if only one of its variants fits.
+ let first
+ for(const side of plan?[direction]:[direction,1-direction]){
+  for(const i of new Set([column,0,1,2])){
+   const option=elementProposal(halfLoops[side][i],sign,0)
+   first??=option
+   if(!option.reason)return showElement(option)
+  }
+ }
+ showElement(first)
 }
 // Draw the rail frames used by the ride camera, with a wider gauge for small icons.
 function trackIcon(id,slope=0,sign=1){
@@ -206,19 +232,28 @@ function twistOptions(id,sign){
   return '<div class="row twistOptions">'+[[18,'180°'],[3,'360°']].map(([piece,label])=>
    '<button class="'+(id===piece?'active':'')+'" aria-pressed="'+(id===piece)+'" onclick="previewElement('+piece+','+sign+','+plan.slope+')">'+trackIcon(piece,plan.slope,sign)+label+'</button>').join('')+'</div>'
  }
- const up=id===12||id===7||id===19
- if(!up&&id!==13&&id!==8&&id!==20)return ''
- const choices=up?[[12,'Twist during'],[7,'Twist after']]:[[13,'Twist during'],[8,'Twist before']]
- choices.unshift([up?19:20,inverted(tip)?'Upright':'Invert'])
- return '<div class="row twistOptions" role="group" aria-label="Twist timing">'+choices.map(([piece,label])=>
-  '<button class="'+(piece===id?'active':'')+'" aria-pressed="'+(piece===id)+'" onclick="previewElement('+piece+','+sign+')">'+trackIcon(piece,0,sign)+label+'</button>'
- ).join('')+'</div>'
+ const side=halfLoops.findIndex(row=>row.includes(id))
+ if(side<0)return ''
+ const column=halfLoops[side].indexOf(id)
+ const direction=['↑ Up','↓ Down'].map((label,i)=>
+  '<button class="'+(side===i?'active':'')+'" aria-pressed="'+(side===i)+'" onclick="chooseHalfLoop('+i+','+column+','+sign+')">'+label+'</button>'
+ ).join('')
+ const labels=[inverted(tip)?'Upright':'Invert','Twist during',side?'Twist before':'Twist after']
+ const choices=halfLoops[side].map((piece,i)=>
+  '<button class="'+(piece===id?'active':'')+'" aria-pressed="'+(piece===id)+'" onclick="previewElement('+piece+','+sign+')">'+trackIcon(piece,0,sign)+labels[i]+'</button>'
+ ).join('')
+ return '<div class="row loopDirection" role="group" aria-label="Half loop direction">'+direction+'</div>'+
+  '<div class="row twistOptions" role="group" aria-label="Twist timing">'+choices+'</div>'
 }
 function catalog(){
- let html=stuntCards()+'<button onclick="previewSwitch()"><svg aria-hidden="true" viewBox="0 0 100 50" stroke-width="5" fill="none" stroke-linecap="round"><path d="M6 25 C25 25 25 8 50 8 S75 25 94 25" stroke="currentColor"/><path d="M6 25 C25 25 25 42 50 42 S75 25 94 25" stroke="#ff8848"/></svg>Switch</button>'
- for(const id of [1,12,13,2,3,18,9,7,8]){
-  html+='<button onclick="previewElement('+id+')">'+trackIcon(id,followsSlope(id)?tip[4]:0)+elements[id]+'</button>'
+ let html=''
+ for(const id of [1,19,2,3,9]){
+  const action=id===19?'chooseHalfLoop()':'previewElement('+id+')'
+  const name=id===19?'Half loop':elements[id]
+  html+='<button onclick="'+action+'">'+trackIcon(id,followsSlope(id)?tip[4]:0)+name+'</button>'
  }
+ const [jump,splash]=stuntCards()
+ html+=jump+'<button onclick="previewSwitch()"><svg aria-hidden="true" viewBox="0 0 100 50" stroke-width="5" fill="none" stroke-linecap="round"><path d="M6 25 C25 25 25 8 50 8 S75 25 94 25" stroke="currentColor"/><path d="M6 25 C25 25 25 42 50 42 S75 25 94 25" stroke="#ff8848"/></svg>Switch</button>'+splash
  $('#elementList').innerHTML=html;$('#elementHint').textContent='';$('#elementDialog').showModal()
 }
 
