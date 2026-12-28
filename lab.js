@@ -196,8 +196,9 @@ function zoom(f){stopCamera();following=false;fitted=false;let n=Math.min(160,Ma
 function line(ps,color,w,fill=false){c.beginPath();for(let p of ps)c.lineTo(...p);if(fill){c.fillStyle=color;c.fill()}else{c.lineWidth=w;c.strokeStyle=color;c.stroke()}}
 function world(ps,col,w){line(ps.map(projectPoint),col,w)}
 function dot(x,y,r,col){c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,7);c.fill()}
+var xrActive=false
 function draw(){
- if(!S)return
+ if(!S||xrActive)return
  let overhead=pitch>1.1
  let button=$('#tilt')
  button.textContent=overhead?'3D':'Top'
